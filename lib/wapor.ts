@@ -91,7 +91,7 @@ async function sample(lat:number,lon:number):Promise<WaporRsmResult> {
     const status:WaporRsmResult["status"]=age>45?"partial":"available";
     return {
       fraction,percent:fraction*100,date,updatedAt:latest.updated??null,status,
-      detail:"FAO WaPOR v3 L1 relative root-zone soil moisture: "+(fraction*100).toFixed(1)+"% of the modelled wilting-point-to-field-capacity interval. Global 300 m, dekadal product; raster period "+date+"; catalogue updated "+(latest.updated??"date not supplied")+". This is a modelled remote-sensing indicator, not volumetric water content or a field sensor reading."
+      detail:"FAO WaPOR v3 L1 relative root-zone soil moisture beta product: "+(fraction*100).toFixed(1)+"% of the modelled wilting-point-to-field-capacity interval. Global 300 m, dekadal product; raster period "+date+"; catalogue updated "+(latest.updated??"date not supplied")+". This is a modelled remote-sensing indicator, not volumetric water content or a field sensor reading."
     };
   } catch(error) {
     return unavailable(error instanceof Error?"FAO WaPOR could not be sampled: "+error.message:"FAO WaPOR could not be sampled.");
