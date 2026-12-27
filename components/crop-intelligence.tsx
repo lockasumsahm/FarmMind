@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  ClipboardCheck,
   ChevronDown,
   CloudSun,
   Droplets,
@@ -13,6 +14,7 @@ import {
   Leaf,
   Search,
   ShieldCheck,
+  Trash2,
   Sprout,
   ThermometerSun
 } from "lucide-react";
@@ -29,6 +31,7 @@ import {
 
 type CropIntelligenceProps = {
   crop: string;
+  fieldKey: string;
   plantingDate: string | null;
   variety: string | null;
   soilTexture: string | null;
@@ -39,13 +42,21 @@ type CropIntelligenceProps = {
   vegetationTrend: "rising" | "steady" | "falling" | "unknown";
 };
 
-type CropTab = "overview" | "stages" | "scouting" | "harvest" | "sources";
+type CropTab = "overview" | "stages" | "scouting" | "harvest" | "journal" | "sources";
+
+type JournalEntry = {
+  id: string;
+  category: string;
+  note: string;
+  createdAt: string;
+};
 
 const tabs: Array<{ id: CropTab; label: string }> = [
   { id: "overview", label: "Crop profile" },
   { id: "stages", label: "Growth stages" },
   { id: "scouting", label: "Pest & disease guide" },
   { id: "harvest", label: "Harvest & storage" },
+  { id: "journal", label: "Field journal" },
   { id: "sources", label: "References" }
 ];
 
@@ -59,6 +70,7 @@ function StageLabel({ profile, plantingDate }: { profile: CropProfile; plantingD
 
 export function CropIntelligence({
   crop,
+  fieldKey,
   plantingDate,
   variety,
   soilTexture,
@@ -71,11 +83,37 @@ export function CropIntelligence({
   const profile = getCropProfile(crop);
   const [activeTab, setActiveTab] = useState<CropTab>("overview");
   const [confirmedStage, setConfirmedStage] = useState("");
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
+  const [journalNote, setJournalNote] = useState("");
+  const [journalCategory, setJournalCategory] = useState("Field scouting");
+  const [checkedTasks, setCheckedTasks] = useState<string[]>([]);
+
+  const journalStorageKey = "farmmind.crop-journal.v1:" + fieldKey + ":" + crop.toLowerCase();
+  const taskStorageKey = journalStorageKey + ":tasks";
 
   useEffect(() => {
     setConfirmedStage("");
     setActiveTab("overview");
   }, [crop]);
+
+  useEffect(() => {
+    try {
+      const rawEntries = localStorage.getItem(journalStorageKey);
+      const parsedEntries: unknown = rawEntries ? JSON.parse(rawEntries) : [];
+      const validEntries = Array.isArray(parsedEntries) ? parsedEntries.filter((item): item is JournalEntry =>
+        !!item && typeof item.id === "string" && typeof item.category === "string"
+        && typeof item.note === "string" && typeof item.createdAt === "string"
+      ) : [];
+      setJournalEntries(validEntries.slice(0, 50));
+
+      const rawTasks = localStorage.getItem(taskStorageKey);
+      const parsedTasks: unknown = rawTasks ? JSON.parse(rawTasks) : [];
+      setCheckedTasks(Array.isArray(parsedTasks) ? parsedTasks.filter((item): item is string => typeof item === "string") : []);
+    } catch {
+      setJournalEntries([]);
+      setCheckedTasks([]);
+    }
+  }, [journalStorageKey, taskStorageKey]);
 
   if (!profile) {
     return (
@@ -106,6 +144,47 @@ export function CropIntelligence({
     confirmedStage
   });
   const isPakistan = region.toLowerCase().includes("pakistan");
+  const checklistItems = selectedStage?.checks ?? profile.scouting.slice(0, 4);
+
+  function toggleTask(task: string) {
+    const next = checkedTasks.includes(task)
+      ? checkedTasks.filter((item) => item !== task)
+      : [...checkedTasks, task];
+    setCheckedTasks(next);
+    try {
+      localStorage.setItem(taskStorageKey, JSON.stringify(next));
+    } catch {
+      // The checklist remains usable for this session if local storage is unavailable.
+    }
+  }
+
+  function saveJournalEntry() {
+    const note = journalNote.trim();
+    if (!note) return;
+    const next = [{
+      id: Date.now().toString(),
+      category: journalCategory,
+      note,
+      createdAt: new Date().toISOString()
+    }, ...journalEntries].slice(0, 50);
+    setJournalEntries(next);
+    setJournalNote("");
+    try {
+      localStorage.setItem(journalStorageKey, JSON.stringify(next));
+    } catch {
+      // The entry remains visible for this session if local storage is unavailable.
+    }
+  }
+
+  function removeJournalEntry(id: string) {
+    const next = journalEntries.filter((entry) => entry.id !== id);
+    setJournalEntries(next);
+    try {
+      localStorage.setItem(journalStorageKey, JSON.stringify(next));
+    } catch {
+      // Keep the updated list in memory if local storage is unavailable.
+    }
+  }
 
   return (
     <section className="crop-intelligence" id="crop-intelligence">
@@ -239,6 +318,60 @@ export function CropIntelligence({
           <div className="crop-harvest-grid">
             <article><div className="crop-panel-kicker"><CheckCircle2 size={14} /> HARVEST READINESS</div><ul>{profile.harvest.map((item) => <li key={item}>{item}</li>)}</ul></article>
             <article><div className="crop-panel-kicker"><ShieldCheck size={14} /> POST-HARVEST QUALITY</div><ul>{profile.postHarvest.map((item) => <li key={item}>{item}</li>)}</ul></article>
+          </div>
+        ) : null}
+
+        {activeTab === "journal" ? (
+          <div className="crop-journal-layout">
+            <section className="crop-journal-checklist">
+              <div className="crop-panel-kicker"><ClipboardCheck size={14} /> FIELD TASK CHECKLIST</div>
+              <h4>{selectedStage?.name ?? "Routine crop scouting"}</h4>
+              <p>Mark the checks you have completed. Progress is saved in this browser for this field and crop.</p>
+              <div className="crop-journal-progress"><span>{checklistItems.filter((item) => checkedTasks.includes(item)).length} / {checklistItems.length} completed</span><div><i style={{ width: (checklistItems.length ? checklistItems.filter((item) => checkedTasks.includes(item)).length / checklistItems.length * 100 : 0) + "%" }} /></div></div>
+              <div className="crop-journal-task-list">
+                {checklistItems.map((item) => (
+                  <label key={item} className={checkedTasks.includes(item) ? "completed" : ""}>
+                    <input type="checkbox" checked={checkedTasks.includes(item)} onChange={() => toggleTask(item)} />
+                    <span>{item}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="crop-journal-privacy"><ShieldCheck size={13} /> Checklist saved locally on this browser only.</div>
+            </section>
+
+            <section className="crop-journal-notes">
+              <div className="crop-panel-kicker"><BookOpen size={14} /> FIELD OBSERVATION LOG</div>
+              <label className="crop-journal-category">
+                <span>OBSERVATION TYPE</span>
+                <select value={journalCategory} onChange={(event) => setJournalCategory(event.target.value)}>
+                  <option>Field scouting</option>
+                  <option>Irrigation</option>
+                  <option>Growth stage</option>
+                  <option>Weather event</option>
+                  <option>Pest or disease concern</option>
+                  <option>Harvest</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label className="crop-journal-entry">
+                <span>WHAT DID YOU OBSERVE?</span>
+                <textarea value={journalNote} onChange={(event) => setJournalNote(event.target.value)} maxLength={1200} rows={4} placeholder="Record the field zone, crop condition, date, photos taken separately, or what you want to check next…" />
+              </label>
+              <button type="button" className="crop-journal-save" onClick={saveJournalEntry} disabled={!journalNote.trim()}>Save field observation <ArrowRight size={15} /></button>
+              <div className="crop-journal-history-heading"><strong>Recent field notes</strong><span>{journalEntries.length} / 50</span></div>
+              {journalEntries.length ? (
+                <div className="crop-journal-history">
+                  {journalEntries.map((entry) => (
+                    <article key={entry.id}>
+                      <div><span>{entry.category}</span><small>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}</small></div>
+                      <p>{entry.note}</p>
+                      <button type="button" onClick={() => removeJournalEntry(entry.id)} aria-label="Delete field note"><Trash2 size={13} /></button>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="crop-journal-empty">No observations recorded for this field and crop yet.</p>}
+              <div className="crop-journal-privacy"><ShieldCheck size={13} /> Notes are stored locally in this browser. They are not uploaded or synced.</div>
+            </section>
           </div>
         ) : null}
 
