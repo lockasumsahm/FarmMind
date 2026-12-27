@@ -1,0 +1,70 @@
+// Tests the running production build. No simulated values are shipped to the app.
+const assert=require("node:assert/strict");
+const {chromium}=require("playwright");
+const base=process.env.BASE_URL||"http://localhost:3000";
+const post=(url,body)=>fetch(base+url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(55000)});
+const input={latitude:30.19,longitude:71.47,crop:"Wheat",plantingDate:"2026-11-15",areaAcres:2};
+async function main(){
+ const invalid=await post("/api/scan",{...input,latitude:91});assert.equal(invalid.status,400);
+ assert.equal((await post("/api/scan",{...input,plantingDate:"invalid"})).status,400);
+ assert.equal((await fetch(base+"/api/imagery")).status,400);
+ const bad=await fetch(base+"/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:"{"});assert.equal(bad.status,400);
+ const scanRes=await post("/api/scan",input);assert.equal(scanRes.status,200);const scan=await scanRes.json();
+ assert.equal(scan.input.latitude,input.latitude);assert.equal(scan.input.crop,input.crop);assert.equal(scan.sources.length,4);
+ assert.equal(scan.risks.pestPresence,null);assert.equal(scan.bulletin.method,"rules");
+ for(const source of scan.sources){assert.ok(["available","partial","unavailable"].includes(source.status));console.log("LIVE SOURCE",source.id,source.status,source.detail);}
+ if(scan.sources.find(s=>s.id==="ndvi").status==="unavailable")assert.equal(scan.vegetation.latest,null);
+ if(scan.sources.find(s=>s.id==="soil").status==="unavailable")assert.ok(Object.values(scan.soil).every(v=>v===null));
+ if(scan.sources.find(s=>s.id==="weather").status==="unavailable")assert.equal(scan.weather.temperatureNowC,null);
+ else assert.ok(scan.weather.forecast.length<=7);
+ const geo=await fetch(base+"/api/geocode?q=Multan",{signal:AbortSignal.timeout(15000)});
+ const places=await geo.json();if(geo.ok){assert.ok(Array.isArray(places.results));console.log("LIVE GEOCODING",places.results.length,"results");}else{assert.ok([502,504].includes(geo.status));console.log("UPSTREAM GEOCODING UNAVAILABLE",geo.status);}
+ const imagery=await fetch(base+"/api/imagery?latitude=30.19&longitude=71.47",{signal:AbortSignal.timeout(22000)});
+ const catalogue=await imagery.json();if(imagery.ok){assert.ok(Array.isArray(catalogue.scenes));for(const s of catalogue.scenes){assert.ok(s.id&&Date.parse(s.date)&&s.previewUrl.startsWith("https://"));}console.log("LIVE SATELLITE CATALOGUE",catalogue.scenes.length,"scenes");}else{assert.ok([502,504].includes(imagery.status));console.log("UPSTREAM SATELLITE UNAVAILABLE",imagery.status);}
+ const browser=await chromium.launch({headless:true});const ctx=await browser.newContext({geolocation:{latitude:30.19,longitude:71.47},permissions:["geolocation"],acceptDownloads:true,viewport:{width:390,height:844}});
+ const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ // Block nonessential external presentation assets, not the live server data integrations.
+ await page.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===new URL(base).origin?route.continue():route.abort();});
+ try{
+ await page.goto(base,{waitUntil:"domcontentloaded"});await page.locator("#crop-select").waitFor();
+ await page.getByRole("button",{name:"Use my current location"}).click();
+ await page.getByPlaceholder("30.19").waitFor();
+ await page.waitForFunction(()=>Math.abs(Number(document.querySelector('input[placeholder="30.19"]').value)-30.19)<0.000001);
+ await page.locator("#crop-select").selectOption("Wheat");
+ await page.getByRole("button",{name:"Personal crop profile",exact:false}).click();
+ await page.locator('input[type="date"]').fill("2026-11-15");
+ await page.getByPlaceholder("Enter variety if known").fill("Test variety");
+ for(const [lat,lon] of [[30.19,71.47],[30.19,71.471],[30.191,71.471],[30.191,71.47]]){
+  await page.getByLabel("Corner latitude").fill(String(lat));await page.getByLabel("Corner longitude").fill(String(lon));await page.getByRole("button",{name:"Add corner"}).click();
+ }
+ await page.getByRole("button",{name:"Save locally",exact:true}).click();await page.getByRole("button",{name:"Clear drawing"}).click();await page.getByRole("button",{name:"Load saved"}).click();
+ const download=page.waitForEvent("download");await page.getByRole("button",{name:"Export GeoJSON"}).click();assert.equal((await download).suggestedFilename(),"farmmind-field.geojson");
+ await page.getByRole("button",{name:"Use area in scan"}).click();
+ assert.ok(Number(await page.locator('input[min="0.0001"]').inputValue())>0);
+ await page.getByLabel("Name this field").fill("QA field");await page.getByRole("button",{name:"Save current field"}).click();
+ await page.reload({waitUntil:"domcontentloaded"});await page.getByRole("button",{name:"Open field"}).click();
+ assert.equal(await page.locator("#crop-select").inputValue(),"Wheat");
+ // Reuse actual scan response to isolate UI workflow from a second upstream call.
+ await page.route("**/api/scan",async route=>{const body=route.request().postDataJSON();await route.fulfill({json:{...scan,input:{...scan.input,...body}}});});
+ await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor({timeout:15000});
+ await page.getByRole("tab",{name:"Growth stages"}).click();assert.ok(await page.locator(".crop-stage-detail").count()>0);
+ await page.getByRole("tab",{name:"Field journal"}).click();
+ await page.locator(".crop-journal-task-list input").first().check();
+ await page.locator(".crop-journal-entry textarea").fill("Automated test observation");await page.getByRole("button",{name:"Save field observation"}).click();
+ await page.getByText("Automated test observation",{exact:true}).waitFor();
+ await page.getByLabel("Crop coefficient (Kc)").fill("1.1");
+ await page.getByLabel("Effective rainfall (mm, optional)").fill("0");
+ await page.evaluate(()=>{window.print=()=>{window.__printed=true;};});
+ await page.getByRole("button",{name:"Print / save PDF"}).click();assert.equal(await page.evaluate(()=>window.__printed),true);
+ await page.locator("#crop-select").selectOption("Rice");await page.locator("#scan-report").waitFor({state:"detached"});
+ await page.getByRole("button",{name:"Open field"}).click();await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor();await page.getByRole("tab",{name:"Field journal"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Delete field note"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor({state:"detached"});
+ await page.getByLabel("Search crop library").fill("mango");await page.getByRole("button",{name:"Use Mango in field scanner"}).click();assert.equal(await page.locator("#crop-select").inputValue(),"Mango");
+ await page.locator('input[type="file"]').setInputFiles({name:"test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=","base64")});
+ await page.getByAltText("Selected crop photograph preview").waitFor();
+ await page.getByRole("button",{name:"Review crop photograph"}).click();await page.locator(".photo-error").waitFor();assert.match(await page.locator(".photo-error").innerText(),/not configured/);
+ assert.deepEqual(errors,[]);
+ console.log("BROWSER PASS: GPS, boundaries, GeoJSON, fieldbook, scan report, crop stages, journal, water inputs, print action, crop search, photo preview and missing-key handling.");
+ }finally{await browser.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
