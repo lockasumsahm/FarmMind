@@ -3,6 +3,7 @@ import { z } from "zod";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const reviewSchema = z.object({
   observations: z.array(z.string().min(1).max(300)).max(6),
@@ -12,12 +13,12 @@ const reviewSchema = z.object({
 });
 
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function POST(request: Request) {
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES + 256 * 1024) {
-    return NextResponse.json({ error: "The upload must be smaller than 8 MB." }, { status: 413 });
+    return NextResponse.json({ error: "The upload must be smaller than 4 MB." }, { status: 413 });
   }
 
   const apiKey = process.env.OPENAI_API_KEY;
@@ -32,8 +33,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const image = form.get("image");
     const crop = String(form.get("crop") ?? "Unknown crop").slice(0, 40);
-    const latitude = String(form.get("latitude") ?? "").slice(0, 24);
-    const longitude = String(form.get("longitude") ?? "").slice(0, 24);
+    
 
     if (!(image instanceof File)) {
       return NextResponse.json({ error: "Choose a crop photograph first." }, { status: 400 });
@@ -42,15 +42,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Use a JPEG, PNG or WebP image." }, { status: 415 });
     }
     if (image.size < 1 || image.size > MAX_BYTES) {
-      return NextResponse.json({ error: "The image must be smaller than 8 MB." }, { status: 413 });
+      return NextResponse.json({ error: "The image must be smaller than 4 MB." }, { status: 413 });
     }
 
     const bytes = Buffer.from(await image.arrayBuffer());
+    const actualType = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg"
+      : bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? "image/png"
+      : bytes.toString("ascii",0,4)==="RIFF" && bytes.toString("ascii",8,12)==="WEBP" ? "image/webp" : null;
+    if (actualType !== image.type) return NextResponse.json({ error: "The uploaded file does not match its image type." }, { status: 415 });
     const base64 = bytes.toString("base64");
     const imageUrl = "data:" + image.type + ";base64," + base64;
-    const locationContext = latitude && longitude
-      ? "Coordinates supplied by the user: " + latitude + ", " + longitude + ". Treat these as context, not proof of crop identity."
-      : "No location was supplied.";
+    const locationContext = "No location is needed for visual review.";
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
