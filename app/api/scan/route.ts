@@ -1,3 +1,4 @@
+import { rateLimitResponse, readRequestBytes } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { runFarmScan } from "@/lib/farmmind";
@@ -19,8 +20,15 @@ const inputSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const limited = await rateLimitResponse(request,{bucket:"scan",limit:6,windowMs:10*60_000});
+    if (limited) return limited;
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return NextResponse.json({error:"Send scan details as JSON."},{status:415});
+    }
+    const bytes = await readRequestBytes(request,16*1024);
+    if (bytes === null) return NextResponse.json({error:"The scan request is too large."},{status:413});
     let body: unknown;
-    try { body = await request.json(); } catch { return NextResponse.json({error: "Invalid JSON request."}, {status: 400}); }
+    try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return NextResponse.json({error: "Invalid JSON request."}, {status: 400}); }
     const parsed = inputSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
