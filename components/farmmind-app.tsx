@@ -626,7 +626,7 @@ export default function FarmMindApp() {
               vegetationTrend={scan.vegetation.trend}
             />
 
-            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} />
+            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} waporFraction={scan.wapor.relativeSoilMoistureFraction} waporDate={scan.wapor.date} />
             <div className="score-section">
               <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Measurements, not invented scores.</h3></div><span className="method-note">Original units · source-linked</span></div>
               <div className="score-grid signal-summary-grid">
