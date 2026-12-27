@@ -10,7 +10,10 @@ const inputSchema = z.object({
   longitude: z.number().finite().min(-180).max(180),
   crop: z.string().trim().min(1).max(40),
   plantingDate: z.string().optional().nullable(),
-  areaAcres: z.number().finite().positive().max(100000).optional().nullable()
+  areaAcres: z.number().finite().positive().max(100000).optional().nullable(),
+  variety: z.string().trim().max(80).optional().nullable(),
+  soilTexture: z.string().trim().max(40).optional().nullable(),
+  irrigationMethod: z.string().trim().max(60).optional().nullable()
 });
 
 const aiSchema = z.object({
