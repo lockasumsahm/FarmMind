@@ -1622,3 +1622,79 @@ button { color: inherit; }
   .crop-field-profile-title { grid-column: 1 / -1; }
   .crop-field-profile-strip > div { padding: 7px 0 0 8px; }
 }
+
+
+/* Private field journal and stage checklist */
+.crop-journal-layout { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr); gap: 10px; }
+.crop-journal-checklist, .crop-journal-notes {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  background: var(--paper-strong);
+}
+.crop-journal-checklist h4 { margin: 12px 0 6px; font: 24px/1 var(--serif); }
+.crop-journal-checklist > p { margin: 0; color: var(--ink-soft); font-size: 8px; line-height: 1.6; }
+.crop-journal-progress { margin: 14px 0 12px; }
+.crop-journal-progress > span { display: block; margin-bottom: 6px; color: var(--sage-dark); font: 8px var(--mono); }
+.crop-journal-progress > div { height: 4px; overflow: hidden; background: #e9e7df; }
+.crop-journal-progress i { display: block; height: 100%; background: var(--sage); transition: width .2s ease; }
+.crop-journal-task-list { display: flex; flex-direction: column; gap: 7px; }
+.crop-journal-task-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--rule);
+  background: #f8f7f1;
+  cursor: pointer;
+}
+.crop-journal-task-list input { width: 14px; height: 14px; margin: 1px 0 0; accent-color: var(--sage-dark); flex: 0 0 auto; }
+.crop-journal-task-list span { color: var(--ink-soft); font-size: 8px; line-height: 1.55; }
+.crop-journal-task-list label.completed span { color: var(--ink-faint); text-decoration: line-through; }
+.crop-journal-privacy { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; color: var(--ink-faint); font-size: 7px; line-height: 1.5; }
+.crop-journal-privacy svg { flex: 0 0 auto; color: var(--sage); }
+.crop-journal-category, .crop-journal-entry { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.crop-journal-category > span, .crop-journal-entry > span { color: var(--ink-faint); font: 7px var(--mono); letter-spacing: .08em; }
+.crop-journal-category select, .crop-journal-entry textarea {
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  outline: 0;
+  background: #fffefa;
+  color: var(--ink);
+  font: 9px var(--sans);
+}
+.crop-journal-category select { height: 36px; padding: 0 9px; }
+.crop-journal-entry textarea { min-height: 95px; padding: 10px; line-height: 1.6; resize: vertical; }
+.crop-journal-category select:focus, .crop-journal-entry textarea:focus { border-color: var(--sage); box-shadow: 0 0 0 3px rgba(86,115,75,.08); }
+.crop-journal-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 8px;
+  padding: 0 11px;
+  border: 0;
+  background: var(--sage-dark);
+  color: white;
+  cursor: pointer;
+  font-size: 8px;
+  font-weight: 600;
+}
+.crop-journal-save:disabled { opacity: .4; cursor: not-allowed; }
+.crop-journal-history-heading { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.crop-journal-history-heading strong { font-size: 8px; }
+.crop-journal-history-heading span { color: var(--ink-faint); font: 7px var(--mono); }
+.crop-journal-history { display: flex; flex-direction: column; gap: 7px; max-height: 300px; overflow: auto; padding-top: 8px; }
+.crop-journal-history article { position: relative; padding: 10px 32px 10px 10px; border: 1px solid var(--rule); background: #f8f7f1; }
+.crop-journal-history article > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.crop-journal-history article > div > span { color: var(--sage-dark); font-size: 8px; font-weight: 600; }
+.crop-journal-history article > div > small { color: var(--ink-faint); font: 7px var(--mono); }
+.crop-journal-history article > p { margin: 7px 0 0; color: var(--ink-soft); font-size: 8px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.crop-journal-history article > button { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 22px; height: 22px; border: 0; background: transparent; color: var(--ink-faint); cursor: pointer; }
+.crop-journal-history article > button:hover { color: var(--terra); }
+.crop-journal-empty { padding: 14px 0; color: var(--ink-faint); font-size: 8px; }
+@media (max-width: 700px) {
+  .crop-journal-layout { grid-template-columns: 1fr; }
+}
