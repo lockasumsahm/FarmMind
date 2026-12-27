@@ -22,7 +22,7 @@ async function fetchLayer(layer: typeof layers[number], lat: number, lon: number
     });
     p.append("SUBSET", "long(" + (lon-delta) + "," + (lon+delta) + ")");
     p.append("SUBSET", "lat(" + (lat-delta) + "," + (lat+delta) + ")");
-    const response = await fetch("https://maps.isric.org/mapserv?" + p.toString(), {signal: AbortSignal.timeout(12000), cache:"no-store"});
+    const response = await fetch("https://maps.isric.org/mapserv?" + p.toString(), {signal: AbortSignal.timeout(12000), next:{revalidate:2592000}});
     if (!response.ok) return null;
     const size = Number(response.headers.get("content-length") || 0);
     if (size > 1000000) return null;
@@ -45,7 +45,25 @@ async function fetchLayer(layer: typeof layers[number], lat: number, lon: number
   } catch { return null; }
 }
 
+const soilCache = new Map<string,{expiresAt:number;value:FarmScan["soil"]}>();
+const soilInFlight = new Map<string,Promise<FarmScan["soil"]>>();
+const SOIL_CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
+
 export async function getSoilCoverage(lat:number, lon:number):Promise<FarmScan["soil"]> {
-  const values = await Promise.all(layers.map(layer=>fetchLayer(layer,lat,lon)));
-  return {ph:values[0],nitrogen:values[1],clay:values[2],sand:values[3],cec:values[4]};
+  const key=lat.toFixed(6)+","+lon.toFixed(6);
+  const cached=soilCache.get(key);
+  if(cached&&cached.expiresAt>Date.now()) return cached.value;
+  const existing=soilInFlight.get(key);
+  if(existing) return existing;
+  const task=(async()=>{
+    const values=await Promise.all(layers.map(layer=>fetchLayer(layer,lat,lon)));
+    const value={ph:values[0],nitrogen:values[1],clay:values[2],sand:values[3],cec:values[4]};
+    if(Object.values(value).some(item=>item!==null)){
+      if(soilCache.size>=250) soilCache.delete(soilCache.keys().next().value as string);
+      soilCache.set(key,{expiresAt:Date.now()+SOIL_CACHE_TTL,value});
+    }
+    return value;
+  })();
+  soilInFlight.set(key,task);
+  try{return await task;}finally{soilInFlight.delete(key);}
 }
