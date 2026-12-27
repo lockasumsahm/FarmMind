@@ -9,10 +9,12 @@ async function main(){
  const mandi=await fetch(base+"/api/mandi-prices?crop=wheat&market=lahore");assert.ok([200,404,503].includes(mandi.status));if(mandi.status===503){const mandiBody=await mandi.json();assert.ok(mandiBody.setupUrl);}
  const invalid=await post("/api/scan",{...input,latitude:91});assert.equal(invalid.status,400);
  assert.equal((await post("/api/scan",{...input,plantingDate:"invalid"})).status,400);
+ assert.equal((await post("/api/scan",{...input,boundary:[{lat:30.19,lon:71.47},{lat:30.191,lon:71.47}]})).status,400);
  assert.equal((await fetch(base+"/api/imagery")).status,400);
  const bad=await fetch(base+"/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:"{"});assert.equal(bad.status,400);
- const scanRes=await post("/api/scan",input);assert.equal(scanRes.status,200);const scan=await scanRes.json();
- assert.equal(scan.input.latitude,input.latitude);assert.equal(scan.input.crop,input.crop);assert.equal(scan.sources.length,5);
+ const multanBoundary=[{lat:30.1895,lon:71.4695},{lat:30.1905,lon:71.4695},{lat:30.1905,lon:71.4705},{lat:30.1895,lon:71.4705}];
+ const scanRes=await post("/api/scan",{...input,boundary:multanBoundary});assert.equal(scanRes.status,200);const scan=await scanRes.json();
+ assert.equal(scan.input.latitude,input.latitude);assert.equal(scan.input.crop,input.crop);assert.equal(scan.sources.length,5);assert.equal(scan.input.boundary.length,4);
  assert.ok(scan.dataCoverage&&scan.dataCoverage.totalSources===5);
  assert.equal(scan.dataCoverage.availableSources,scan.sources.filter(s=>s.status!=="unavailable").length);
  assert.equal(scan.scores,undefined);assert.equal(scan.risks,undefined);assert.equal(scan.bulletin.method,"rules");
@@ -24,7 +26,7 @@ async function main(){
  }
  const ndviSource=scan.sources.find(s=>s.id==="ndvi");
  if(ndviSource.status!=="unavailable"){
-  if(ndviSource.name.includes("Sentinel-2"))assert.match(ndviSource.detail,/clear-pixel Sentinel-2.*10 m.*Sen2Cor/i);
+  if(ndviSource.name.includes("Sentinel-2"))assert.match(ndviSource.detail,/Sentinel-2 L2A NDVI observations.*10 m.*Sen2Cor/i);
   else assert.match(ndviSource.detail,/good-quality.*pixel-reliability/i);
   assert.ok(scan.vegetation.series.every(v=>Number.isFinite(v.ndvi)&&v.ndvi>=-0.2&&v.ndvi<=1));
  }
@@ -41,9 +43,10 @@ async function main(){
  if(scan.sources.find(s=>s.id==="weather").status==="unavailable")assert.equal(scan.weather.temperatureNowC,null);
  else assert.ok(scan.weather.forecast.length<=7);
  const oversized=await post("/api/scan",{...input,extra:"x".repeat(17*1024)});assert.equal(oversized.status,413);
- const lahore=await post("/api/scan",{...input,latitude:31.52,longitude:74.35});
+ const lahoreBoundary=[{lat:31.5195,lon:74.3495},{lat:31.5205,lon:74.3495},{lat:31.5205,lon:74.3505},{lat:31.5195,lon:74.3505}];
+ const lahore=await post("/api/scan",{...input,latitude:31.52,longitude:74.35,boundary:lahoreBoundary});
  assert.equal(lahore.status,200);const lahoreScan=await lahore.json();
- assert.equal(lahoreScan.input.latitude,31.52);assert.ok(Array.isArray(lahoreScan.sources));assert.equal(lahoreScan.sources.length,5);
+ assert.equal(lahoreScan.input.latitude,31.52);assert.equal(lahoreScan.input.boundary.length,4);assert.ok(Array.isArray(lahoreScan.sources));assert.equal(lahoreScan.sources.length,5);
  assert.equal(lahoreScan.dataCoverage.availableSources,lahoreScan.sources.filter(s=>s.status!=="unavailable").length);
  assert.ok(lahoreScan.climateHistory.every(d=>typeof d.date==="string"&&d.date.length===10&&!Number.isNaN(Date.parse(d.date+"T00:00:00Z"))));
  console.log("SECOND LOCATION PASS: Lahore public-provider scan returned without fabricated source values.");
