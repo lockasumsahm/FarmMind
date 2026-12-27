@@ -25,3 +25,18 @@ jobs:
         run: node --test tests/field-planning.test.cjs
       - name: Build application
         run: npm run build
+      - name: Install browser test runner
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser and real-provider smoke checks
+        env:
+          OPENAI_API_KEY: ""
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/farmmind-server.log 2>&1 &
+          trap 'cat /tmp/farmmind-server.log' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then break; fi
+            sleep 1
+          done
+          BASE_URL=http://127.0.0.1:3000 node tests/browser-smoke.cjs
