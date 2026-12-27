@@ -20,6 +20,9 @@ export type FarmScan = {
     crop: string;
     plantingDate: string | null;
     areaAcres: number | null;
+    variety: string | null;
+    soilTexture: string | null;
+    irrigationMethod: string | null;
   };
   vegetation: {
     latest: number | null;
@@ -90,6 +93,9 @@ type Input = {
   crop: string;
   plantingDate?: string | null;
   areaAcres?: number | null;
+  variety?: string | null;
+  soilTexture?: string | null;
+  irrigationMethod?: string | null;
 };
 
 type NdviResult = {
@@ -685,7 +691,10 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
       longitude: input.longitude,
       crop: input.crop,
       plantingDate: input.plantingDate || null,
-      areaAcres: input.areaAcres ?? null
+      areaAcres: input.areaAcres ?? null,
+      variety: input.variety?.trim() || null,
+      soilTexture: input.soilTexture || null,
+      irrigationMethod: input.irrigationMethod || null
     },
     vegetation: {
       latest: latest?.ndvi ?? null,
