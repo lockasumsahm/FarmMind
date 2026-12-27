@@ -61,9 +61,10 @@ function numberText(value: number | null, digits = 1, suffix = "") {
 
 function dateText(value: string | null) {
   if (!value) return "Date unavailable";
-  const date = new Date(value.length === 8 && /^\d{8}$/.test(value)
+  const normalised = value.length === 8 && /^\d{8}$/.test(value)
     ? value.slice(0, 4) + "-" + value.slice(4, 6) + "-" + value.slice(6, 8) + "T00:00:00Z"
-    : value);
+    : value.includes("T") && !/(Z|[+-]\d{2}:\d{2})$/i.test(value) ? value + "Z" : value;
+  const date = new Date(normalised);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 }
