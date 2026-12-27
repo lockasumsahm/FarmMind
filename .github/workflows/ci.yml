@@ -21,6 +21,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: TypeScript verification
+        run: npm run typecheck
       - name: Check cloud storage helpers
         run: node --test tests/cloud-records.test.cjs
       - name: Run 30-point public-readiness audit
@@ -36,6 +38,8 @@ jobs:
       - name: Test MODIS quality screening
         run: node --test tests/modis-quality.test.cjs
       - name: Build application
+        env:
+          NEXT_PUBLIC_ENABLE_AUTH_EMAILS: "true"
         run: npm run build
       - name: Install browser test runner
         run: npm install --no-save playwright
@@ -44,6 +48,7 @@ jobs:
       - name: Run browser and real-provider smoke checks
         env:
           OPENAI_API_KEY: ""
+          NEXT_PUBLIC_ENABLE_AUTH_EMAILS: "true"
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/farmmind-server.log 2>&1 &
           trap 'cat /tmp/farmmind-server.log' EXIT

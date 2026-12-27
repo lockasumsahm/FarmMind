@@ -72,6 +72,8 @@ async function searchCollection(collection:string,latitude:number,longitude:numb
 }
 
 export async function GET(request:Request) {
+  const limited=await rateLimitResponse(request,{bucket:"imagery",limit:20,windowMs:10*60_000});
+  if(limited)return limited;
   const url=new URL(request.url);
   const parsed=inputSchema.safeParse({
     latitude:url.searchParams.get("latitude"),

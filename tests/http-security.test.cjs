@@ -10,7 +10,7 @@ function load(relative){
  new Function("require","module","exports",compiled)(require,mod,mod.exports);
  return mod.exports;
 }
-const {consumeMemoryRateLimit,readRequestBytes}=load("lib/http-security.ts");
+const {consumeMemoryRateLimit,readRequestBytes,rateLimitResponse}=load("lib/http-security.ts");
 test("rate limits are isolated by identity and reset at the window boundary",()=>{
  const policy={bucket:"unit",limit:2,windowMs:1000};
  assert.equal(consumeMemoryRateLimit("user-a",policy,1000).allowed,true);
@@ -26,4 +26,20 @@ test("bounded request reader accepts small bodies and rejects oversized streams"
  assert.equal(new TextDecoder().decode(bytes),"{\"ok\":true}");
  const large=new Request("https://example.test",{method:"POST",body:"x".repeat(128)});
  assert.equal(await readRequestBytes(large,32),null);
+});
+
+test("strict production mode fails closed when shared rate limiting is unavailable",async()=>{
+ const previous={node:process.env.NODE_ENV,strict:process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING,url:process.env.UPSTASH_REDIS_REST_URL,token:process.env.UPSTASH_REDIS_REST_TOKEN};
+ process.env.NODE_ENV="production";process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING="true";
+ delete process.env.UPSTASH_REDIS_REST_URL;delete process.env.UPSTASH_REDIS_REST_TOKEN;
+ try{
+  const response=await rateLimitResponse(new Request("https://example.test/api/scan"),{bucket:"strict-test",limit:2,windowMs:1000});
+  assert.equal(response.status,503);
+  assert.match((await response.json()).error,/temporarily unavailable/);
+ }finally{
+  if(previous.node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous.node;
+  if(previous.strict===undefined)delete process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING;else process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING=previous.strict;
+  if(previous.url===undefined)delete process.env.UPSTASH_REDIS_REST_URL;else process.env.UPSTASH_REDIS_REST_URL=previous.url;
+  if(previous.token===undefined)delete process.env.UPSTASH_REDIS_REST_TOKEN;else process.env.UPSTASH_REDIS_REST_TOKEN=previous.token;
+ }
 });

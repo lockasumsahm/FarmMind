@@ -107,8 +107,23 @@ export async function rateLimitResponse(
   policy: RateLimitPolicy
 ): Promise<Response | null> {
   const identity = clientIdentity(request);
-  const result = await consumeDistributedRateLimit(identity, policy)
-    ?? consumeMemoryRateLimit(identity, policy);
+  const distributed = await consumeDistributedRateLimit(identity, policy);
+  const strictRequired = process.env.NODE_ENV === "production"
+    && process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING === "true";
+  if (!distributed && strictRequired) {
+    return new Response(JSON.stringify({
+      error: "Request protection is temporarily unavailable. Please try again later."
+    }), {
+      status: 503,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Retry-After": "30",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
+  }
+  const result = distributed ?? consumeMemoryRateLimit(identity, policy);
 
   if (result.allowed) return null;
   const retryAfter = Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1_000));
