@@ -23,6 +23,8 @@ jobs:
         run: npm install
       - name: Discover Sentinel-2 point-sampling assets
         run: node tests/sentinel-ndvi-discovery.cjs
+      - name: Test API request security
+        run: node --test tests/http-security.test.cjs
       - name: Test field planning calculations
         run: node --test tests/field-planning.test.cjs
       - name: Test MODIS quality screening
