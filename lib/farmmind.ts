@@ -535,15 +535,22 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
   }
 }
 
+function calculateNdviTrend(series: Array<{date:string;ndvi:number}>): "rising"|"falling"|"steady"|"unknown" {
+  if(series.length<2) return "unknown";
+  const latest=series[series.length-1],previous=series[series.length-2];
+  const elapsed=(Date.parse(latest.date+"T00:00:00Z")-Date.parse(previous.date+"T00:00:00Z"))/DAY;
+  if(!Number.isFinite(elapsed)||elapsed<=0||elapsed>32) return "unknown";
+  const difference=latest.ndvi-previous.ndvi;
+  return difference>0.03?"rising":difference< -0.03?"falling":"steady";
+}
+
 function buildBulletin(
   ndvi: NdviResult,
   weather: WeatherResult,
   soil: SoilResult
 ): FarmScan["bulletin"] {
   const latest = ndvi.series.length ? ndvi.series[ndvi.series.length - 1] : null;
-  const previous = ndvi.series.length > 1 ? ndvi.series[ndvi.series.length - 2] : null;
-  const difference = latest && previous ? latest.ndvi - previous.ndvi : null;
-  const trend = difference === null ? "unknown" : difference > 0.03 ? "rising" : difference < -0.03 ? "falling" : "steady";
+  const trend = calculateNdviTrend(ndvi.series);
   const headline = latest || weather.status.status !== "unavailable" || soil.status.status !== "unavailable"
     ? "Verified observations are ready for field review"
     : "The connected public feeds returned limited field observations";
@@ -611,8 +618,7 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
 
   const latest = ndvi.series.length ? ndvi.series[ndvi.series.length - 1] : null;
   const previous = ndvi.series.length > 1 ? ndvi.series[ndvi.series.length - 2] : null;
-  const difference = latest && previous ? latest.ndvi - previous.ndvi : null;
-  const trend = difference === null ? "unknown" : difference > 0.03 ? "rising" : difference < -0.03 ? "falling" : "steady";
+  const trend = calculateNdviTrend(ndvi.series);
   const sources = [ndvi.status, weather.status, soil.status, solar.status];
   const availableSources = sources.filter(source=>source.status!=="unavailable").length;
   const dataCoverage = {
