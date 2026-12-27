@@ -1,3 +1,4 @@
+import { getSentinelNdvi } from "@/lib/sentinel-ndvi";
 import { getWaporRsm } from "@/lib/wapor";
 import { getSoilCoverage } from "@/lib/soil-coverage";
 import { qualityScreenModisNdvi, type ModisSubsetRow } from "@/lib/modis-quality";
@@ -185,7 +186,7 @@ function sourceStatus(
   return { id, name, status, detail, dataAsOf, url };
 }
 
-async function getNdvi(latitude: number, longitude: number): Promise<NdviResult> {
+async function getModisNdvi(latitude: number, longitude: number): Promise<NdviResult> {
   const now = new Date();
   const start = new Date(now.getTime() - 96 * DAY);
   const datesUrl = MODIS_URL.replace(/\/subset$/, "/dates") + "?" + new URLSearchParams({
@@ -193,7 +194,7 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
   }).toString();
   try {
     let dates: { dates?: Array<{ modis_date?: string; calendar_date?: string }> };
-    try { dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(datesUrl, 25_000, 21_600); }
+    try { dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(datesUrl, 8_000, 21_600); }
     catch(error) { return {series:[],status:sourceStatus("ndvi","NASA MODIS NDVI","unavailable","NASA MODIS acquisition-date lookup failed: "+(error instanceof Error?error.message:"unknown provider error"),null,"https://modis.ornl.gov/")}; }
     const available = (dates.dates ?? [])
       .filter(row => typeof row.modis_date === "string" && /^A\d{7}$/.test(row.modis_date)
@@ -211,7 +212,7 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
       kmAboveBelow:"0",kmLeftRight:"0"
     });
     let data: {subset?:ModisSubsetRow[]};
-    try { data=await fetchJson<{subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+params.toString(),25_000,21_600); }
+    try { data=await fetchJson<{subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+params.toString(),12_000,21_600); }
     catch(error) { return {series:[],status:sourceStatus("ndvi","NASA MODIS NDVI","unavailable","NASA MODIS all-band subset failed: "+(error instanceof Error?error.message:"unknown provider error"),null,"https://modis.ornl.gov/")}; }
     const all=data.subset??[];
     const ndviRows=all.filter(row=>row.band==="250m_16_days_NDVI");
@@ -229,6 +230,33 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
     return {series:[],status:sourceStatus("ndvi","NASA MODIS NDVI","unavailable",error instanceof Error?error.message:"NASA MODIS NDVI and quality data could not be reached. No unfiltered values are substituted.",null,"https://modis.ornl.gov/")};
   }
 }
+
+
+async function getNdvi(latitude:number,longitude:number):Promise<NdviResult> {
+  const sentinel=await getSentinelNdvi(latitude,longitude);
+  if(sentinel.series.length){
+    return {
+      series:sentinel.series,
+      status:sourceStatus("ndvi","Sentinel-2 L2A NDVI (10 m)",sentinel.status,sentinel.detail,sentinel.latestDate,"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a")
+    };
+  }
+  const modis=await getModisNdvi(latitude,longitude);
+  if(modis.series.length){
+    return {
+      series:modis.series,
+      status:sourceStatus("ndvi","NASA MODIS NDVI fallback (250 m)",modis.status,
+        "Sentinel-2 point sampling was unavailable: "+sentinel.detail+" MODIS fallback: "+modis.status.detail,
+        modis.status.dataAsOf,"https://modis.ornl.gov/")
+    };
+  }
+  return {
+    series:[],
+    status:sourceStatus("ndvi","Satellite vegetation index","unavailable",
+      "Sentinel-2: "+sentinel.detail+" MODIS fallback: "+modis.status.detail,
+      null,"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a")
+  };
+}
+
 
 async function getWeather(latitude: number, longitude: number): Promise<WeatherResult> {
   const params = new URLSearchParams({
@@ -606,7 +634,7 @@ function buildBulletin(
   }
 
   if (trend !== "unknown") {
-    actionsThisWeek.push("Compare the next MODIS composite with this reading; the product is a 16-day composite, not a live camera feed.");
+    actionsThisWeek.push("Compare the next quality-screened satellite observation with this reading; satellite indices are not live camera feeds.");
   }
   if (soil.status.status !== "available") {
     actionsThisWeek.push("Use a current field soil test before making nutrient or pH corrections; this scan has no verified soil-chemistry result.");
