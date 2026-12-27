@@ -15,10 +15,7 @@ const inputSchema = z.object({
 
 const aiSchema = z.object({
   headline: z.string().min(1).max(180),
-  diagnosis: z.string().min(1).max(1200),
-  actionsToday: z.array(z.string().min(1).max(260)).max(5),
-  actionsThisWeek: z.array(z.string().min(1).max(260)).max(5),
-  yieldNote: z.string().min(1).max(500)
+  diagnosis: z.string().min(1).max(1200)
 });
 
 async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
@@ -39,11 +36,11 @@ async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
         messages: [
           {
             role: "system",
-            content: "You are an agricultural data editor. You may only paraphrase the supplied baseline bulletin; do not add facts, measurements, dates, causes, risks, pest sightings, soil test results, yield estimates, fertilizer rates, pesticide advice, or new actions. Preserve every caveat and uncertainty. Do not strengthen the certainty of any statement. Return JSON only with headline, diagnosis, actionsToday, actionsThisWeek, yieldNote. Keep the same number of actions as the baseline and only rewrite their wording."
+            content: "You are an agricultural data editor. You may only paraphrase the supplied baseline headline and diagnosis. Do not add facts, measurements, dates, causes, risks, pest sightings, soil test results, yield estimates, fertilizer rates, pesticide advice, or new actions. Preserve every caveat and uncertainty. Do not strengthen the certainty of any statement. Return JSON only with headline and diagnosis."
           },
           {
             role: "user",
-            content: "Carefully rewrite this baseline bulletin without adding any information. The telemetry is supplied only so you can preserve the meaning of the baseline. Payload: " + JSON.stringify({
+            content: "Rewrite only the baseline headline and diagnosis. Do not write or change recommendations or the yield note; those remain deterministic. The telemetry is supplied only so you can preserve the meaning of the baseline. Payload: " + JSON.stringify({
               baseline_bulletin: scan.bulletin,
               input: scan.input,
               vegetation: scan.vegetation,
@@ -75,11 +72,9 @@ async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
       ...scan,
       aiStatus: "used",
       bulletin: {
+        ...scan.bulletin,
         headline: parsed.data.headline,
         diagnosis: parsed.data.diagnosis,
-        actionsToday: parsed.data.actionsToday,
-        actionsThisWeek: parsed.data.actionsThisWeek,
-        yieldNote: parsed.data.yieldNote,
         method: "ai-assisted"
       }
     };
