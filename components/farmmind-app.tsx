@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import type { FarmScan, SourceStatus } from "@/lib/farmmind";
 import FarmCompanion from "@/components/farm-companion";
+import CloudWorkspace from "@/components/cloud-workspace";
 import { BoundaryPlanner, WaterPlanner, FarmResources } from "@/components/field-planning";
 import { CropIntelligence, CropLibrary } from "@/components/crop-intelligence";
 import { MandiPrices } from "@/components/mandi-prices";
@@ -371,6 +372,7 @@ export default function FarmMindApp() {
         <nav className="header-nav">
           <a href="#field-evidence">Field evidence</a>
           <a href="#crop-library">Crop library</a>
+          <a href="#workspace">My workspace</a>
           <a href="#method">Methodology</a>
           <a href={visibleScan ? "#sources" : "#method"}>Data sources</a>
           <span className="live-indicator"><span /> PUBLIC DATA MODE</span>
@@ -778,6 +780,7 @@ export default function FarmMindApp() {
           }}
         />
 
+        <CloudWorkspace scan={visibleScan} />
         <FarmResources />
         <section className="method-section" id="method">
           <div className="method-heading">

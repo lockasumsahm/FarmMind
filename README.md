@@ -149,3 +149,7 @@ The crop profile data is maintained in **lib/crop-intelligence.ts** and the inte
 ## Scope and limitations
 
 FarmMind is an early decision-support layer. A 250 m satellite pixel may include land outside a small field. Gridded soil and modelled weather values can differ from on-site conditions. Cloud cover, data latency, provider outages and model uncertainty can affect coverage. Confirm important decisions with field observations, local weather services and qualified agronomic advice.
+
+## Private cloud workspace
+
+FarmMind uses Supabase Auth for registration, email confirmation, password login and password recovery. Apply database/farmmind-cloud.sql to a dedicated Supabase project and configure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Configure the deployed origin as the Auth Site URL and an allowed redirect URL. Never expose a service-role key. Users explicitly save their browser-local fieldbook, boundary and journal data as cloud backups or archive a completed scan. Restore replaces matching local records only; this is manual backup/restore, not live synchronization. The database enforces per-user ownership with RLS. Users can export or delete cloud records. Public scans remain usable without an account. On shared devices, local farm records remain after signing out; do not store private data on a shared browser.
