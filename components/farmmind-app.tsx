@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import type { FarmScan, SourceStatus } from "@/lib/farmmind";
 import FarmCompanion from "@/components/farm-companion";
+import { BoundaryPlanner, WaterPlanner, FarmResources } from "@/components/field-planning";
 import { CropIntelligence, CropLibrary } from "@/components/crop-intelligence";
 
 type Place = {
@@ -580,6 +581,7 @@ export default function FarmMindApp() {
               </div>
             </div>
           </div>
+          {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} onApply={(acres)=>{setAreaAcres(String(Number(acres.toFixed(4))));setShowDetails(true);setScan(null);}} /> : null}
           <FarmCompanion
             latitude={coordinatesValid ? latitudeNumber : null}
             longitude={coordinatesValid ? longitudeNumber : null}
@@ -658,6 +660,7 @@ export default function FarmMindApp() {
               vegetationTrend={scan.vegetation.trend}
             />
 
+            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} />
             <div className="score-section">
               <div className="subsection-heading"><div><span className="eyebrow">SIGNAL SCORES</span><h3>What the data supports.</h3></div><span className="method-note">0–100 · heuristic indicators</span></div>
               <div className="score-grid">
@@ -779,6 +782,7 @@ export default function FarmMindApp() {
           }}
         />
 
+        <FarmResources />
         <section className="method-section" id="method">
           <div className="method-heading">
             <div className="eyebrow"><span>09</span> THE METHOD</div>
