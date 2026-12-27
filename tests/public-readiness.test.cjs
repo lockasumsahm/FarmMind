@@ -33,6 +33,8 @@ const nextConfig=read("next.config.ts");
 const privacyPage=read("app/privacy/page.tsx");
 const termsPage=read("app/terms/page.tsx");
 const guidePage=read("app/guide/page.tsx");
+const errorPage=read("app/error.tsx");
+const loadingPage=read("app/loading.tsx");
 const httpSecuritySource=read("lib/http-security.ts");
 const cloudConfig=read("lib/cloud-config.ts");
 
@@ -216,6 +218,8 @@ test("30 · public integrations, release metadata and browser security are ready
   assert.match(termsPage,/not a substitute for a farm visit/);
   assert.match(guidePage,/dir="rtl"/);
   assert.match(guidePage,/Walk the field/);
+  assert.match(errorPage,/Try again/);
+  assert.match(loadingPage,/aria-busy="true"/);
   assert.match(accountRoute,/Cache-Control/);
   assert.match(cloudConfig,/sb_publishable_/);
   assert.doesNotMatch(cloudConfig,/service_role|SUPABASE_SERVICE_ROLE_KEY/i);
