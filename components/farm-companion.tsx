@@ -174,7 +174,7 @@ export default function FarmCompanion({ latitude, longitude, crop }: Props) {
   const hasLocation = latitude !== null && longitude !== null;
 
   return (
-    <section className="farm-companion">
+    <section className="farm-companion" id="field-evidence">
       <div className="companion-heading">
         <div>
           <div className="eyebrow"><span>03</span> FIELD EVIDENCE</div>
