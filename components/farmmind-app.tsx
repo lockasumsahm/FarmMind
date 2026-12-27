@@ -515,7 +515,7 @@ export default function FarmMindApp() {
                 <h2>{scan.bulletin.headline}</h2>
                 <p>{scan.bulletin.diagnosis}</p>
                 <div className="bulletin-method">
-                  {scan.bulletin.method === "ai-assisted" ? <><CheckCircle2 size={14} /> AI-assisted wording · scores remain deterministic</> : <><Activity size={14} /> Rule-based interpretation · no AI key configured</>}
+                  {scan.aiStatus === "used" ? <><CheckCircle2 size={14} /> AI-assisted wording · scores remain deterministic</> : scan.aiStatus === "unavailable" ? <><Activity size={14} /> AI provider unavailable · deterministic bulletin retained</> : <><Activity size={14} /> Rule-based interpretation · no AI key configured</>}
                 </div>
               </div>
               <div className="health-card">
