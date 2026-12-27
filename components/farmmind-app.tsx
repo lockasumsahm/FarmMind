@@ -547,6 +547,16 @@ export default function FarmMindApp() {
             latitude={coordinatesValid ? latitudeNumber : null}
             longitude={coordinatesValid ? longitudeNumber : null}
             crop={crop}
+            placeLabel={selectedPlace}
+            onSelectField={(field) => {
+              setLatitude(field.latitude.toFixed(6));
+              setLongitude(field.longitude.toFixed(6));
+              setCrop(field.crop);
+              setSelectedPlace(field.name);
+              setPlaceQuery(field.name);
+              setScan(null);
+              setError("");
+            }}
           />
           {error ? <div className="error-banner"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span></div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}
         </section>
@@ -613,11 +623,23 @@ export default function FarmMindApp() {
                   <Stat label="Rain · past 24h" value={numberText(scan.weather.rainPast24hMm, 1, " mm")} icon={<Droplets size={14} />} />
                   <Stat label="Rain · next 24h" value={numberText(scan.weather.rainNext24hMm, 1, " mm")} icon={<CloudSun size={14} />} />
                   <Stat label="Rain · next 7d" value={numberText(scan.weather.rainNext7dMm, 1, " mm")} icon={<Droplets size={14} />} />
+                  <Stat label="Reference ET₀ · 7d" value={numberText(scan.weather.referenceEt0Next7dMm, 1, " mm")} icon={<Sun size={14} />} detail="FAO-56 reference" />
                   <Stat label="Vapour pressure deficit" value={numberText(scan.weather.vpdKpa, 2, " kPa")} icon={<Wind size={14} />} />
                   <Stat label="Surface moisture" value={numberText(scan.weather.soilSurface, 3)} detail="0–1 cm · m³/m³" />
                   <Stat label="Root-zone moisture" value={numberText(scan.weather.soilRoot, 3)} detail="9–27 cm · m³/m³" />
                 </div>
-                <div className="weather-footnote">Hourly soil moisture and VPD are modelled values from Open-Meteo, not in-field sensor readings.</div>
+                <div className="forecast-table">
+                  <div className="forecast-table-heading"><strong>Seven-day field outlook</strong><span>Daily model forecast</span></div>
+                  {scan.weather.forecast.length ? scan.weather.forecast.map((day) => (
+                    <div className="forecast-row" key={day.date}>
+                      <span>{new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day.date + "T00:00:00Z"))}</span>
+                      <strong>{numberText(day.maxC, 0, "°")}</strong>
+                      <span><Droplets size={12} /> {numberText(day.rainMm, 1, " mm")}</span>
+                      <span>ET₀ {numberText(day.et0Mm, 1, " mm")}</span>
+                    </div>
+                  )) : <p className="forecast-empty">No daily forecast values were returned for this scan.</p>}
+                </div>
+                <div className="weather-footnote">Soil moisture and VPD are modelled values, not in-field sensor readings. ET₀ is reference evapotranspiration for well-watered grass, not a crop-specific irrigation prescription.</div>
               </div>
             </div>
 
@@ -674,7 +696,10 @@ export default function FarmMindApp() {
             </div>
 
             <div className="report-actions">
-              <button type="button" className="secondary-button" onClick={() => { setScan(null); document.getElementById("scan")?.scrollIntoView({ behavior: "smooth" }); }}>New scan <ArrowRight size={15} /></button>
+              <div className="report-action-buttons">
+                <button type="button" className="secondary-button" onClick={() => window.print()}>Print / save PDF <ExternalLink size={14} /></button>
+                <button type="button" className="secondary-button" onClick={() => { setScan(null); document.getElementById("scan")?.scrollIntoView({ behavior: "smooth" }); }}>New scan <ArrowRight size={15} /></button>
+              </div>
               <span>Report generated {localTimestamp(scan.generatedAt)}</span>
             </div>
           </section>
