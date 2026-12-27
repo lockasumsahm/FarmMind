@@ -207,7 +207,7 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
       status: sourceStatus(
         "ndvi",
         "NASA MODIS NDVI",
-        series.length ? "available" : "partial",
+        series.length ? "available" : "unavailable",
         series.length
           ? series.length + " valid 250 m, 16-day composites returned for the requested 96-day window."
           : "NASA returned no valid NDVI pixels for this coordinate and date window. No vegetation score will be estimated.",
@@ -262,11 +262,16 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
     const hourly = data.hourly ?? {};
     const times = hourly.time ?? [];
     const parseUtc = (value: string) => Date.parse(value.endsWith("Z") ? value : value + "Z");
-    let latestIndex = -1;
-    for (let index = 0; index < times.length; index += 1) {
-      const stamp = parseUtc(times[index]);
-      if (Number.isFinite(stamp) && stamp <= now && now - stamp <= 4 * 60 * 60 * 1000) latestIndex = index;
-    }
+    const latestHourlyValue = (values?: number[]) => {
+      for (let index = times.length - 1; index >= 0; index -= 1) {
+        const stamp = parseUtc(times[index]);
+        if (Number.isFinite(stamp) && stamp <= now && now - stamp <= 4 * 60 * 60 * 1000) {
+          const value = finite(values?.[index]);
+          if (value !== null) return { value, time: times[index] };
+        }
+      }
+      return { value: null, time: null };
+    };
 
     const sumWindow = (from: number, to: number) => {
       let sum = 0;
@@ -279,7 +284,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
           count += 1;
         }
       }
-      return count ? Number(sum.toFixed(1)) : null;
+      return count >= 20 ? Number(sum.toFixed(1)) : null;
     };
 
     const daily = data.daily ?? {};
@@ -294,6 +299,8 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
     const rainValues = futureIndexes
       .map((item) => finite(daily.precipitation_sum?.[item.index]))
       .filter((value): value is number => value !== null);
+    const hasFullSevenDayMax = futureIndexes.length === 7 && maxValues.length === 7;
+    const hasFullSevenDayRain = futureIndexes.length === 7 && rainValues.length === 7;
     const forecast = futureIndexes.map((item) => ({
       date: item.date,
       maxC: finite(daily.temperature_2m_max?.[item.index]),
@@ -303,15 +310,18 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
     const windKmh = finite(data.current?.wind_speed_10m);
     const rainPast24hMm = sumWindow(now - DAY, now);
     const rainNext24hMm = sumWindow(now, now + DAY);
-    const rainNext7dMm = rainValues.length ? Number(rainValues.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
-    const temperatureMaxNext7dC = maxValues.length ? Math.max(...maxValues) : null;
-    const heatwaveDaysNext7d = maxValues.length
+    const rainNext7dMm = hasFullSevenDayRain ? Number(rainValues.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
+    const temperatureMaxNext7dC = hasFullSevenDayMax ? Math.max(...maxValues) : null;
+    const heatwaveDaysNext7d = hasFullSevenDayMax
       ? maxValues.filter((value) => value >= 40).length
       : null;
-    const vpdKpa = latestIndex >= 0 ? finite(hourly.vapour_pressure_deficit?.[latestIndex]) : null;
-    const soilSurface = latestIndex >= 0 ? finite(hourly.soil_moisture_0_to_1cm?.[latestIndex]) : null;
-    const soilRoot = latestIndex >= 0 ? finite(hourly.soil_moisture_9_to_27cm?.[latestIndex]) : null;
-    const observedAt = latestIndex >= 0 ? times[latestIndex] : data.current?.time ?? null;
+    const vpdSample = latestHourlyValue(hourly.vapour_pressure_deficit);
+    const surfaceSample = latestHourlyValue(hourly.soil_moisture_0_to_1cm);
+    const rootSample = latestHourlyValue(hourly.soil_moisture_9_to_27cm);
+    const vpdKpa = vpdSample.value;
+    const soilSurface = surfaceSample.value;
+    const soilRoot = rootSample.value;
+    const observedAt = data.current?.time ?? rootSample.time ?? vpdSample.time ?? null;
     const availableCount = [
       temperatureNowC,
       temperatureMaxNext7dC,
@@ -476,7 +486,7 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
       status: sourceStatus(
         "solar",
         "NASA POWER solar",
-        average === null ? "partial" : "available",
+        average === null ? "unavailable" : "available",
         average === null
           ? "NASA POWER returned no valid daily solar-radiation values for this period."
           : "Mean daily all-sky shortwave radiation calculated from " + values.length + " valid NASA POWER observations.",
