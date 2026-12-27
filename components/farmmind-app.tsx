@@ -589,6 +589,7 @@ export default function FarmMindApp() {
             soilTexture={soilTexture}
             irrigationMethod={irrigationMethod}
             plantingDate={plantingDate}
+            areaAcres={areaAcres}
             onSelectField={(field) => {
               setLatitude(field.latitude.toFixed(6));
               setLongitude(field.longitude.toFixed(6));
@@ -596,6 +597,8 @@ export default function FarmMindApp() {
               setVariety(field.variety ?? "");
               setSoilTexture(field.soilTexture ?? "");
               setIrrigationMethod(field.irrigationMethod ?? "");
+              setPlantingDate(field.plantingDate ?? "");
+              setAreaAcres(field.areaAcres === null || field.areaAcres === undefined ? "" : String(field.areaAcres));
               setSelectedPlace(field.name);
               setPlaceQuery(field.name);
               setScan(null);
