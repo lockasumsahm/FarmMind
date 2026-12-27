@@ -31,13 +31,15 @@ export function validateSnapshot(value:unknown):LocalSnapshot|null {
   const entries=Object.entries(value.records);
   if(entries.length>500)return null;
   let size=0;
+  const validated:Record<string,string>={};
   for(const [key,record] of entries){
     if(!isFarmRecordKey(key)||key.length>300||typeof record!=="string")return null;
     size+=new TextEncoder().encode(key+record).byteLength;
     if(size>750000)return null;
     try{if(!validRecord(key,JSON.parse(record)))return null;}catch{return null;}
+    validated[key]=record;
   }
-  return {version:1,records:Object.fromEntries(entries)};
+  return {version:1,records:validated};
 }
 type WritableStorage=Pick<Storage,"getItem"|"setItem"|"removeItem">;
 export function restoreSnapshot(storage:WritableStorage,value:unknown):number {
