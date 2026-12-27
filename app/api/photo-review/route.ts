@@ -1,3 +1,4 @@
+import { rateLimitResponse, readRequestBytes } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -16,6 +17,8 @@ const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  const limited = await rateLimitResponse(request,{bucket:"photo-review",limit:5,windowMs:60*60_000});
+  if (limited) return limited;
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES + 256 * 1024) {
     return NextResponse.json({ error: "The upload must be smaller than 4 MB." }, { status: 413 });
@@ -30,7 +33,20 @@ export async function POST(request: Request) {
   }
 
   try {
-    const form = await request.formData();
+    if (!request.headers.get("content-type")?.toLowerCase().includes("multipart/form-data")) {
+      return NextResponse.json({error:"Send the photograph as multipart form data."},{status:415});
+    }
+    const bytes = await readRequestBytes(request,MAX_BYTES+256*1024);
+    if (bytes === null) return NextResponse.json({error:"The upload must be smaller than 4 MB."},{status:413});
+    const formHeaders = new Headers(request.headers);
+    formHeaders.delete("content-length");
+    formHeaders.delete("transfer-encoding");
+    let form: FormData;
+    try {
+      form = await new Request(request.url,{method:"POST",headers:formHeaders,body:bytes}).formData();
+    } catch {
+      return NextResponse.json({error:"The photograph upload could not be read."},{status:400});
+    }
     const image = form.get("image");
     const crop = String(form.get("crop") ?? "Unknown crop").slice(0, 40);
     
