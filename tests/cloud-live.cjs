@@ -7,6 +7,7 @@ async function main(){
  assert.equal(config.configured,true);
  assert.ok(config.key.startsWith("sb_publishable_"));
  assert.ok(config.url.startsWith("https://"));
+ assert.equal(config.authEmailsEnabled,true,"CI build must exercise account email flows with the explicit test flag.");
  const anonymous=await fetch(config.url+"/rest/v1/farmmind_records?select=id",{headers:{apikey:config.key},signal:AbortSignal.timeout(12000)});
  assert.ok([401,403].includes(anonymous.status),"Anonymous access must be rejected, got "+anonymous.status);
  console.log("CLOUD SECURITY PASS: public configuration resolves and anonymous data access is denied.");

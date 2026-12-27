@@ -24,6 +24,15 @@ const photoRoute=read("app/api/photo-review/route.ts");
 const mandiRoute=read("app/api/mandi-prices/route.ts");
 const imageryRoute=read("app/api/imagery/route.ts");
 const accountRoute=read("app/api/account-config/route.ts");
+const healthRoute=read("app/api/health/route.ts");
+const cloudWorkspace=read("components/cloud-workspace.tsx");
+const layout=read("app/layout.tsx");
+const robots=read("app/robots.ts");
+const sitemap=read("app/sitemap.ts");
+const nextConfig=read("next.config.ts");
+const privacyPage=read("app/privacy/page.tsx");
+const termsPage=read("app/terms/page.tsx");
+const httpSecuritySource=read("lib/http-security.ts");
 const cloudConfig=read("lib/cloud-config.ts");
 
 test("01 · scan coordinates enforce the supported latitude range",()=>{
@@ -175,7 +184,7 @@ test("29 · oversized request bodies are rejected before parsing",async()=>{
   const large=new Request("https://farmmind.test",{method:"POST",body:"x".repeat(128)});
   assert.equal(await security.readRequestBytes(large,32),null);
 });
-test("30 · public integrations fail safely and never invent diagnoses or prices",()=>{
+test("30 · public integrations, release metadata and browser security are ready",()=>{
   assert.match(photoRoute,/image\/jpeg/);
   assert.match(photoRoute,/image\/png/);
   assert.match(photoRoute,/image\/webp/);
@@ -188,6 +197,22 @@ test("30 · public integrations fail safely and never invent diagnoses or prices
   assert.match(mandiRoute,/number>0/);
   assert.match(mandiRoute,/\\d\{4\}-\\d\{2\}-\\d\{2\}/);
   assert.match(imageryRoute,/url\.protocol === "https:"/);
+  assert.match(imageryRoute,/bucket:"imagery",limit:20,windowMs:10\*60_000/);
+  assert.match(accountRoute,/authEmailsEnabled/);
+  assert.match(cloudWorkspace,/authEmailsEnabled/);
+  assert.match(cloudWorkspace,/production email delivery is verified/);
+  assert.match(healthRoute,/publicDataFeeds: "queried-on-demand"/);
+  assert.doesNotMatch(healthRoute,/publicDataFeeds:\s*true/);
+  assert.match(layout,/twitter:/);
+  assert.match(layout,/opengraph-image/);
+  assert.match(robots,/disallow: \["\/api\/"/);
+  assert.match(sitemap,/["']\/privacy["']/);
+  assert.match(sitemap,/["']\/terms["']/);
+  assert.match(nextConfig,/Content-Security-Policy/);
+  assert.match(nextConfig,/Strict-Transport-Security/);
+  assert.match(privacyPage,/local storage/);
+  assert.match(privacyPage,/OpenAI API/);
+  assert.match(termsPage,/not a substitute for a farm visit/);
   assert.match(accountRoute,/Cache-Control/);
   assert.match(cloudConfig,/sb_publishable_/);
   assert.doesNotMatch(cloudConfig,/service_role|SUPABASE_SERVICE_ROLE_KEY/i);

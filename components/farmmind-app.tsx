@@ -21,6 +21,7 @@ import {
   LoaderCircle,
   LocateFixed,
   MapPin,
+  Menu,
   Search,
   ShieldCheck,
   Satellite,
@@ -219,6 +220,7 @@ export default function FarmMindApp() {
   const [soilTexture, setSoilTexture] = useState("");
   const [irrigationMethod, setIrrigationMethod] = useState("");
   const [showDetails, setShowDetails] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -363,23 +365,27 @@ export default function FarmMindApp() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="site-header">
-        <a className="brand" href="#top" aria-label="FarmMind home">
+        <a className="brand" href="#main-content" aria-label="FarmMind home">
           <span className="brand-mark"><Leaf size={19} strokeWidth={1.8} /></span>
           <span className="brand-name">farm<span>mind</span></span>
           <span className="brand-edition">FIELD INTELLIGENCE</span>
         </a>
-        <nav className="header-nav">
-          <a href="#field-evidence">Field evidence</a>
-          <a href="#crop-library">Crop library</a>
-          <a href="#workspace">My workspace</a>
-          <a href="#method">Methodology</a>
-          <a href={visibleScan ? "#sources" : "#method"}>Data sources</a>
-          <span className="live-indicator"><span /> PUBLIC DATA MODE</span>
+        <nav id="primary-navigation" className={"header-nav" + (mobileNavOpen ? " is-open" : "")} aria-label="Primary navigation">
+          <a href="#field-evidence" onClick={() => setMobileNavOpen(false)}>Field evidence</a>
+          <a href="#crop-library" onClick={() => setMobileNavOpen(false)}>Crop library</a>
+          <a href="#workspace" onClick={() => setMobileNavOpen(false)}>My workspace</a>
+          <a href="#method" onClick={() => setMobileNavOpen(false)}>Methodology</a>
+          <a href={visibleScan ? "#sources" : "#method"} onClick={() => setMobileNavOpen(false)}>Data sources</a>
+          <span className="live-indicator"><span /> OPEN DATA SOURCES</span>
         </nav>
+        <button type="button" className="mobile-nav-toggle" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={() => setMobileNavOpen(open => !open)}>
+          {mobileNavOpen ? <X size={19} /> : <Menu size={19} />}
+        </button>
       </header>
 
-      <main id="top">
+      <main id="main-content">
         <section className="hero-section">
           <div className="hero-copy">
             <div className="eyebrow hero-eyebrow"><span>01</span> FIELD NOTES · EARTH OBSERVATION</div>
@@ -405,7 +411,7 @@ export default function FarmMindApp() {
 
         <section className="trust-strip" aria-label="Product principles">
           <div><Database size={16} /><span>Public scientific datasets</span></div>
-          <div><Activity size={16} /><span>Deterministic score model</span></div>
+          <div><Activity size={16} /><span>Source-linked field signals</span></div>
           <div><ShieldCheck size={16} /><span>Unavailable values are never guessed</span></div>
           <div><Globe2 size={16} /><span>Coordinate-based analysis</span></div>
         </section>
@@ -800,7 +806,7 @@ export default function FarmMindApp() {
       <footer className="site-footer">
         <div className="footer-brand"><span className="brand-mark"><Leaf size={18} /></span><span className="brand-name">farm<span>mind</span></span></div>
         <p>Field intelligence, grounded in public data.</p>
-        <div className="footer-links"><a href="#method">Methodology</a><a href="#sources">Data sources</a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12} /></a></div>
+        <div className="footer-links"><a href="#method">Methodology</a><a href="#method">Data sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/lockasumsahm/FarmMind/issues" target="_blank" rel="noreferrer">Feedback <ExternalLink size={12} /></a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12} /></a></div>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} FarmMind</span><span>Built for transparent agricultural decision support</span></div>
       </footer>
     </div>

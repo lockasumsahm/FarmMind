@@ -159,3 +159,19 @@ The restored FarmMind Supabase database is connected using its public publishabl
 ## Key-free resilience and portable records
 
 The private workspace now also supports local JSON export/import without sign-in. Imports validate record structure and attempt to roll back any partial write if browser storage fails. Auth tokens are excluded. Crop photographs are resized and re-encoded in the browser before optional AI submission to remove embedded metadata. The free guided inspection displays crop-specific reference symptoms and checks but does not perform automated image diagnosis. When a market API key is absent the market panel links to public AMIS and PakDataHub reports instead of displaying invented prices. Supabase hosted default SMTP is restricted to team-member email addresses; configure a production SMTP provider and allowed redirect origin before launching public signup/recovery. See https://supabase.com/docs/guides/auth/auth-smtp.
+
+
+## Production release controls
+
+The application includes public Privacy and Terms pages, canonical URL validation, social-sharing artwork, API crawl exclusions, security headers, mobile navigation, keyboard skip navigation and reduced-motion support.
+
+For a public deployment:
+
+- Set `NEXT_PUBLIC_SITE_URL` to the exact HTTPS origin.
+- Keep `NEXT_PUBLIC_ENABLE_AUTH_EMAILS=false` until SMTP, Supabase redirect URLs and external signup/recovery tests have passed.
+- Configure Upstash shared rate limiting. Set `REQUIRE_DISTRIBUTED_RATE_LIMITING=true` only after Upstash is working; protected APIs then fail closed if Redis is unavailable.
+- Review `DEPLOYMENT_CHECKLIST.md` and `SECURITY.md`.
+- Enable Supabase leaked-password protection if available on the selected plan. The connected project currently reports this as a security warning.
+- Have local agronomy and farmer pilots review the guidance before presenting FarmMind as a validated advisory product.
+
+The `/api/health` route reports configuration only; it does not probe satellite, weather, soil, market or cloud-provider availability. Public data feeds are queried on demand during a scan.

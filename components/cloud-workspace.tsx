@@ -17,6 +17,7 @@ const downloadJson=(name:string,value:unknown)=>{
 export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
   const [client,setClient]=useState<SupabaseClient|null>(null);
   const [configured,setConfigured]=useState<boolean|null>(null);
+  const [authEmailsEnabled,setAuthEmailsEnabled]=useState(false);
   const [session,setSession]=useState<Session|null>(null);
   const [mode,setMode]=useState<Mode>("signin");
   const [email,setEmail]=useState("");
@@ -35,6 +36,7 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
       .then(config=>{
         if(!active)return;
         if(!config.configured){setConfigured(false);return;}
+        setAuthEmailsEnabled(config.authEmailsEnabled===true);
         const supabase=createClient(config.url,config.key,{
           auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"farmmind-auth-v1"}
         });
@@ -67,6 +69,7 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
 
   async function authenticate(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!client||busy)return;
+    if((mode==="signup"||mode==="reset")&&!authEmailsEnabled){setMessage("Account registration and password recovery are unavailable until production email delivery is verified. Use the local backup tools above in the meantime.");return;}
     setBusy(true);setMessage("");
     try{
       const address=email.trim();
@@ -172,7 +175,8 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
         {mode!=="recovery"?<label>Email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>:null}
         {mode!=="reset"?<label>Password<input type="password" autoComplete={mode==="signin"?"current-password":"new-password"} required minLength={mode==="signin"?1:12} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="signin"?"Your password":"At least 12 characters"}/></label>:null}
         <button type="submit" className="cloud-primary" disabled={busy}>{busy?"Processing…":mode==="signup"?"Create account":mode==="reset"?"Send reset link":mode==="recovery"?"Update password":"Sign in"}</button>
-        {mode!=="recovery"?<div className="cloud-actions"><button type="button" onClick={()=>{setMode(mode==="signin"?"signup":"signin");setMessage("");setPassword("");}}>{mode==="signin"?"Create an account":"Back to sign in"}</button>{mode==="signin"?<button type="button" onClick={()=>{setMode("reset");setMessage("");setPassword("");}}>Forgot password?</button>:null}</div>:null}
+        {mode!=="recovery"&&authEmailsEnabled?<div className="cloud-actions"><button type="button" onClick={()=>{setMode(mode==="signin"?"signup":"signin");setMessage("");setPassword("");}}>{mode==="signin"?"Create an account":"Back to sign in"}</button>{mode==="signin"?<button type="button" onClick={()=>{setMode("reset");setMessage("");setPassword("");}}>Forgot password?</button>:null}</div>:null}
+        {mode==="signin"&&!authEmailsEnabled?<p className="cloud-fineprint">New account registration and password recovery will be enabled after the production email sender is verified. Local backups are available now.</p>:null}
       </form>
     </div>:null}
     {configured&&session&&mode!=="recovery"?<div className="cloud-dashboard">

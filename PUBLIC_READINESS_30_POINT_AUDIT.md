@@ -48,6 +48,15 @@ This audit has 30 checks. Checks marked **Automated** run in GitHub Actions thro
 - Supabase public configuration and anonymous database-access denial.
 - Account screen navigation, local backup export and restore.
 
+## Additional hardening now included
+
+- Satellite catalogue requests are rate-limited independently.
+- Production can be configured to fail closed if shared Upstash rate limiting is unavailable.
+- Security headers include a Content Security Policy and HTTPS HSTS policy.
+- Mobile navigation, keyboard skip navigation, visible focus and reduced-motion support are included.
+- Privacy and Terms pages, canonical metadata, social preview artwork, robots exclusions and a sitemap are included.
+- Account registration and password recovery remain gated until production email delivery is verified.
+
 ## Public launch blockers that code tests cannot certify
 
 These must be checked with real people and the final production environment:
