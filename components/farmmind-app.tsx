@@ -1,0 +1,649 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import {
+  Activity,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  CircleAlert,
+  Clock3,
+  CloudSun,
+  Database,
+  Droplets,
+  ExternalLink,
+  Gauge,
+  Globe2,
+  Leaf,
+  LoaderCircle,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Satellite,
+  Sprout,
+  Sun,
+  ThermometerSun,
+  Wind,
+  X
+} from "lucide-react";
+import type { FarmScan, SourceStatus } from "@/lib/farmmind";
+
+type Place = {
+  id?: number;
+  name: string;
+  region: string;
+  latitude: number;
+  longitude: number;
+  timezone: string | null;
+};
+
+const cropOptions = [
+  "Wheat",
+  "Rice",
+  "Cotton",
+  "Maize",
+  "Sugarcane",
+  "Potato",
+  "Tomato",
+  "Citrus",
+  "Mango",
+  "Other"
+];
+
+function numberText(value: number | null, digits = 1, suffix = "") {
+  if (value === null || !Number.isFinite(value)) return "—";
+  return value.toFixed(digits) + suffix;
+}
+
+function dateText(value: string | null) {
+  if (!value) return "Date unavailable";
+  const date = new Date(value.length === 8 && /^\d{8}$/.test(value)
+    ? value.slice(0, 4) + "-" + value.slice(4, 6) + "-" + value.slice(6, 8) + "T00:00:00Z"
+    : value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+}
+
+function localTimestamp(value: string) {
+  return new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC"
+  }).format(new Date(value)) + " UTC";
+}
+
+function StatusPill({ status }: { status: SourceStatus["status"] }) {
+  const label = status === "available" ? "Available" : status === "partial" ? "Partial" : "Unavailable";
+  return <span className={"status-pill status-" + status}><span />{label}</span>;
+}
+
+function ScoreTile({
+  label,
+  value,
+  note,
+  icon
+}: {
+  label: string;
+  value: number | null;
+  note: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <article className="score-tile">
+      <div className="score-tile-top">
+        <span className="score-icon">{icon}</span>
+        <span className="score-label">{label}</span>
+      </div>
+      <div className="score-value-row">
+        <strong>{value === null ? "—" : value}</strong>
+        <span>{value === null ? "No score" : "/ 100"}</span>
+      </div>
+      <div className="meter-track">
+        <span className="meter-fill" style={{ width: value === null ? "0%" : value + "%" }} />
+      </div>
+      <p>{note}</p>
+    </article>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  detail,
+  icon
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <div className="stat-cell">
+      <div className="stat-label">{icon}<span>{label}</span></div>
+      <strong>{value}</strong>
+      {detail ? <small>{detail}</small> : null}
+    </div>
+  );
+}
+
+function NdviChart({ scan }: { scan: FarmScan }) {
+  const series = scan.vegetation.series;
+  if (!series.length) {
+    return (
+      <div className="chart-empty">
+        <Satellite size={18} />
+        <span>No valid MODIS composite was returned for this coordinate in the requested window.</span>
+      </div>
+    );
+  }
+
+  const width = 760;
+  const height = 220;
+  const padX = 34;
+  const padY = 24;
+  const x = (index: number) => padX + (index * (width - padX * 2)) / Math.max(1, series.length - 1);
+  const y = (value: number) => height - padY - ((value + 0.1) / 1.1) * (height - padY * 2);
+  const points = series.map((item, index) => x(index) + "," + y(item.ndvi)).join(" ");
+  const first = series[0];
+  const last = series[series.length - 1];
+
+  return (
+    <div className="chart-wrap">
+      <div className="chart-topline">
+        <div>
+          <span className="eyebrow">Vegetation index · NDVI</span>
+          <div className="chart-current">{numberText(scan.vegetation.latest, 3)}</div>
+        </div>
+        <div className={"trend-chip trend-" + scan.vegetation.trend}>
+          {scan.vegetation.trend === "rising" ? <ArrowUpRight size={14} /> : scan.vegetation.trend === "falling" ? <ArrowDownRight size={14} /> : <Activity size={14} />}
+          {scan.vegetation.trend}
+        </div>
+      </div>
+      <svg className="ndvi-chart" viewBox={"0 0 " + width + " " + height} role="img" aria-label="NDVI observations from NASA MODIS">
+        <defs>
+          <linearGradient id="ndviArea" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#6d8a59" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#6d8a59" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 0.25, 0.5, 0.75, 1].map((value) => (
+          <g key={value}>
+            <line x1={padX} x2={width - padX} y1={y(value)} y2={y(value)} className="chart-grid" />
+            <text x="4" y={y(value) + 4} className="chart-axis">{value.toFixed(2)}</text>
+          </g>
+        ))}
+        <polygon points={padX + "," + (height - padY) + " " + points + " " + (width - padX) + "," + (height - padY)} fill="url(#ndviArea)" />
+        <polyline points={points} className="chart-line" />
+        {series.map((item, index) => (
+          <circle key={item.date} cx={x(index)} cy={y(item.ndvi)} r={index === series.length - 1 ? 5 : 3.5} className={index === series.length - 1 ? "chart-dot chart-dot-last" : "chart-dot"}>
+            <title>{item.date + " · NDVI " + item.ndvi.toFixed(3)}</title>
+          </circle>
+        ))}
+      </svg>
+      <div className="chart-dates">
+        <span>{dateText(first.date)}</span>
+        <span>{dateText(last.date)}</span>
+      </div>
+      <p className="chart-footnote">250 m MODIS MOD13Q1 · 16-day composite observations · not a live image</p>
+    </div>
+  );
+}
+
+function RiskLine({ label, value, explanation }: { label: string; value: number | null; explanation: string }) {
+  return (
+    <div className="risk-line">
+      <div className="risk-heading">
+        <span>{label}</span>
+        <strong>{value === null ? "Not assessed" : value + " / 100"}</strong>
+      </div>
+      <div className="meter-track risk-track">
+        <span className="meter-fill risk-fill" style={{ width: value === null ? "0%" : value + "%" }} />
+      </div>
+      <p>{explanation}</p>
+    </div>
+  );
+}
+
+function SourceRow({ source }: { source: SourceStatus }) {
+  const icon = source.id === "ndvi"
+    ? <Satellite size={17} />
+    : source.id === "weather"
+      ? <CloudSun size={17} />
+      : source.id === "soil"
+        ? <Sprout size={17} />
+        : <Sun size={17} />;
+
+  return (
+    <div className="source-row">
+      <div className="source-icon">{icon}</div>
+      <div className="source-main">
+        <div className="source-name-row">
+          <strong>{source.name}</strong>
+          <StatusPill status={source.status} />
+        </div>
+        <p>{source.detail}</p>
+        <div className="source-meta">
+          <span>{source.dataAsOf ? "Latest observation · " + dateText(source.dataAsOf) : "Observation date not supplied"}</span>
+          <a href={source.url} target="_blank" rel="noreferrer">Source <ExternalLink size={12} /></a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function FarmMindApp() {
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [selectedPlace, setSelectedPlace] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [crop, setCrop] = useState("");
+  const [plantingDate, setPlantingDate] = useState("");
+  const [areaAcres, setAreaAcres] = useState("");
+  const [showDetails, setShowDetails] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [error, setError] = useState("");
+  const [scan, setScan] = useState<FarmScan | null>(null);
+
+  const latitudeNumber = latitude.trim() === "" ? null : Number(latitude);
+  const longitudeNumber = longitude.trim() === "" ? null : Number(longitude);
+  const coordinatesValid = latitudeNumber !== null
+    && longitudeNumber !== null
+    && Number.isFinite(latitudeNumber)
+    && Number.isFinite(longitudeNumber)
+    && latitudeNumber >= -60
+    && latitudeNumber <= 60
+    && longitudeNumber >= -180
+    && longitudeNumber <= 180;
+  const canScan = coordinatesValid && crop.trim().length > 0 && !scanning;
+
+  const mapSrc = useMemo(() => {
+    if (!coordinatesValid || latitudeNumber === null || longitudeNumber === null) return null;
+    const west = longitudeNumber - 0.035;
+    const east = longitudeNumber + 0.035;
+    const south = latitudeNumber - 0.025;
+    const north = latitudeNumber + 0.025;
+    const bbox = [west, south, east, north].join(",");
+    return "https://www.openstreetmap.org/export/embed.html?bbox=" + encodeURIComponent(bbox)
+      + "&layer=mapnik&marker=" + latitudeNumber + "," + longitudeNumber;
+  }, [coordinatesValid, latitudeNumber, longitudeNumber]);
+
+  async function searchPlaces(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (placeQuery.trim().length < 2) return;
+    setSearching(true);
+    setSearchError("");
+    setPlaces([]);
+    try {
+      const response = await fetch("/api/geocode?q=" + encodeURIComponent(placeQuery.trim()));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Place search failed.");
+      setPlaces(data.results ?? []);
+      if (!data.results?.length) setSearchError("No matching places. Try a larger town or enter coordinates below.");
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : "Place search failed.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function choosePlace(place: Place) {
+    setLatitude(String(place.latitude));
+    setLongitude(String(place.longitude));
+    setSelectedPlace([place.name, place.region].filter(Boolean).join(", "));
+    setPlaceQuery([place.name, place.region].filter(Boolean).join(", "));
+    setPlaces([]);
+    setSearchError("");
+    setScan(null);
+    setError("");
+  }
+
+  async function submitScan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canScan || latitudeNumber === null || longitudeNumber === null) return;
+    setScanning(true);
+    setError("");
+    setScan(null);
+    try {
+      const response = await fetch("/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          latitude: latitudeNumber,
+          longitude: longitudeNumber,
+          crop,
+          plantingDate: plantingDate || null,
+          areaAcres: areaAcres.trim() ? Number(areaAcres) : null
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The scan could not be completed.");
+      setScan(data as FarmScan);
+      window.setTimeout(() => document.getElementById("scan-report")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The scan could not be completed.");
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="site-header">
+        <a className="brand" href="#top" aria-label="FarmMind home">
+          <span className="brand-mark"><Leaf size={19} strokeWidth={1.8} /></span>
+          <span className="brand-name">farm<span>mind</span></span>
+          <span className="brand-edition">FIELD INTELLIGENCE</span>
+        </a>
+        <nav className="header-nav">
+          <a href="#method">Methodology</a>
+          <a href="#sources">Data sources</a>
+          <span className="live-indicator"><span /> PUBLIC DATA MODE</span>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section className="hero-section">
+          <div className="hero-copy">
+            <div className="eyebrow hero-eyebrow"><span>01</span> FIELD NOTES · EARTH OBSERVATION</div>
+            <h1>Read the field.<br /><em>Know what changed.</em></h1>
+            <p className="hero-intro">A field scan built from satellite vegetation, forecast weather, modelled soil moisture and public soil data. Every value is traceable. Missing data stays missing.</p>
+            <div className="hero-actions">
+              <a href="#scan" className="primary-link">Start a field scan <ArrowRight size={16} /></a>
+              <span className="hero-note"><ShieldCheck size={15} /> No synthetic readings</span>
+            </div>
+          </div>
+          <div className="hero-aside">
+            <div className="aside-label"><span className="aside-dot" /> THE SIGNAL STACK</div>
+            <div className="signal-list">
+              <div><span className="signal-number">01</span><Satellite size={18} /><span>Vegetation</span><small>NASA MODIS</small></div>
+              <div><span className="signal-number">02</span><CloudSun size={18} /><span>Weather</span><small>Open-Meteo</small></div>
+              <div><span className="signal-number">03</span><Sprout size={18} /><span>Soil</span><small>ISRIC</small></div>
+              <div><span className="signal-number">04</span><Sun size={18} /><span>Radiation</span><small>NASA POWER</small></div>
+            </div>
+            <div className="aside-foot"><span>DATA FIRST</span><span>INTERPRETATION SECOND</span></div>
+          </div>
+          <div className="hero-index">FM / 001</div>
+        </section>
+
+        <section className="trust-strip" aria-label="Product principles">
+          <div><Database size={16} /><span>Public scientific datasets</span></div>
+          <div><Activity size={16} /><span>Deterministic score model</span></div>
+          <div><ShieldCheck size={16} /><span>Unavailable values are never guessed</span></div>
+          <div><Globe2 size={16} /><span>Coordinate-based analysis</span></div>
+        </section>
+
+        <section className="workspace-section" id="scan">
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow"><span>02</span> THE FIELD</div>
+              <h2>Set your coordinates.</h2>
+              <p>Choose a place or enter the field centre. Then select the crop you want to assess.</p>
+            </div>
+            <div className="section-index">SCAN / INPUT</div>
+          </div>
+
+          <div className="workspace-grid">
+            <form className="input-panel" onSubmit={submitScan}>
+              <div className="panel-heading">
+                <div className="panel-icon"><MapPin size={18} /></div>
+                <div><strong>Field location</strong><span>Search a place or use coordinates</span></div>
+              </div>
+
+              <label className="field-label" htmlFor="place-search">PLACE SEARCH</label>
+              <form className="place-search" onSubmit={searchPlaces}>
+                <Search size={17} />
+                <input id="place-search" value={placeQuery} onChange={(event) => setPlaceQuery(event.target.value)} placeholder="City, district or village" autoComplete="off" />
+                <button type="submit" disabled={searching || placeQuery.trim().length < 2} aria-label="Search places">
+                  {searching ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
+                </button>
+              </form>
+              {searchError ? <p className="inline-message">{searchError}</p> : null}
+              {places.length ? (
+                <div className="place-results">
+                  {places.map((place) => (
+                    <button key={place.id ?? place.name + place.latitude} type="button" onClick={() => choosePlace(place)}>
+                      <MapPin size={15} />
+                      <span><strong>{place.name}</strong><small>{place.region || "Region not supplied"}</small></span>
+                      <ChevronDown size={14} />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {selectedPlace ? <div className="selected-place"><CheckCircle2 size={14} /> {selectedPlace}</div> : null}
+
+              <div className="coordinate-grid">
+                <label>
+                  <span className="field-label">LATITUDE</span>
+                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setScan(null); }} placeholder="30.19" required />
+                </label>
+                <label>
+                  <span className="field-label">LONGITUDE</span>
+                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setScan(null); }} placeholder="71.47" required />
+                </label>
+              </div>
+              {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −60° to 60°.</p> : null}
+
+              <div className="field-divider" />
+              <div className="panel-heading crop-heading">
+                <div className="panel-icon"><Sprout size={18} /></div>
+                <div><strong>Crop details</strong><span>Used to frame the field bulletin</span></div>
+              </div>
+              <label className="field-label" htmlFor="crop-select">CROP TYPE</label>
+              <div className="select-wrap">
+                <select id="crop-select" value={crop} onChange={(event) => { setCrop(event.target.value); setScan(null); }} required>
+                  <option value="">Select a crop</option>
+                  {cropOptions.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                <ChevronDown size={16} />
+              </div>
+
+              <button className="details-toggle" type="button" onClick={() => setShowDetails(!showDetails)}>
+                <span>Additional field details <small>Optional</small></span>
+                <ChevronDown className={showDetails ? "rotate" : ""} size={16} />
+              </button>
+              {showDetails ? (
+                <div className="optional-grid">
+                  <label>
+                    <span className="field-label">PLANTING DATE</span>
+                    <input type="date" value={plantingDate} onChange={(event) => setPlantingDate(event.target.value)} />
+                  </label>
+                  <label>
+                    <span className="field-label">FIELD AREA · ACRES</span>
+                    <input type="number" min="0.1" step="0.1" value={areaAcres} onChange={(event) => setAreaAcres(event.target.value)} placeholder="Optional" />
+                  </label>
+                </div>
+              ) : null}
+              <button className="scan-button" type="submit" disabled={!canScan}>
+                {scanning ? <><LoaderCircle className="spin" size={18} /> Collecting public data…</> : <>Run deep scan <ArrowRight size={18} /></>}
+              </button>
+              <div className="form-footnote"><ShieldCheck size={14} /> Your scan is processed on request. No account or saved farm profile.</div>
+            </form>
+
+            <div className="location-panel">
+              <div className="map-header">
+                <div><span className="eyebrow">LOCATION CONTEXT</span><strong>{selectedPlace || (coordinatesValid ? "Selected field centre" : "Waiting for coordinates")}</strong></div>
+                <span className="map-coordinates">{coordinatesValid ? latitudeNumber?.toFixed(4) + "° / " + longitudeNumber?.toFixed(4) + "°" : "LAT / LON"}</span>
+              </div>
+              {mapSrc ? (
+                <iframe title="OpenStreetMap view of selected field coordinates" src={mapSrc} className="location-map" loading="lazy" />
+              ) : (
+                <div className="map-placeholder">
+                  <div className="map-grid-lines" />
+                  <div className="map-crosshair"><span /><i /></div>
+                  <MapPin size={25} />
+                  <strong>Your field, precisely placed.</strong>
+                  <span>Search for a place or enter latitude and longitude to load its map.</span>
+                </div>
+              )}
+              <div className="map-footer">
+                <span><Globe2 size={14} /> Map tiles · OpenStreetMap</span>
+                <span>{coordinatesValid ? "Point location" : "No location selected"}</span>
+              </div>
+              <div className="map-caption">
+                <span className="caption-mark">i</span>
+                <p>Satellite and gridded datasets describe the area around this coordinate. They do not identify property boundaries or verify the exact edge of a field.</p>
+              </div>
+            </div>
+          </div>
+          {error ? <div className="error-banner"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span></div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}
+        </section>
+
+        {scanning ? (
+          <section className="loading-section">
+            <div className="loading-orbit"><span /><span /><span /><Satellite size={26} /></div>
+            <div><div className="eyebrow">REQUEST IN PROGRESS</div><h2>Reading the available signals.</h2><p>NASA, Open-Meteo, ISRIC and NASA POWER are queried independently. A source that does not respond will be marked unavailable.</p></div>
+          </section>
+        ) : null}
+
+        {scan ? (
+          <section className="report-section" id="scan-report">
+            <div className="report-topline">
+              <div><div className="eyebrow"><span>03</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
+              <div className="report-timestamp"><Clock3 size={14} /> Generated {localTimestamp(scan.generatedAt)}</div>
+            </div>
+
+            <div className="report-hero">
+              <div className="report-headline">
+                <span className="eyebrow">THE FIELD READOUT</span>
+                <h2>{scan.bulletin.headline}</h2>
+                <p>{scan.bulletin.diagnosis}</p>
+                <div className="bulletin-method">
+                  {scan.bulletin.method === "ai-assisted" ? <><CheckCircle2 size={14} /> AI-assisted wording · scores remain deterministic</> : <><Activity size={14} /> Rule-based interpretation · no AI key configured</>}
+                </div>
+              </div>
+              <div className="health-card">
+                <div className="health-card-label">COMPOSITE FIELD INDEX</div>
+                <div className="health-score">{scan.scores.farmHealth === null ? "—" : scan.scores.farmHealth}<span>/100</span></div>
+                <div className="health-meter"><span style={{ width: scan.scores.farmHealth === null ? "0%" : scan.scores.farmHealth + "%" }} /></div>
+                <div className="health-card-foot"><span>{scan.scores.farmHealth === null ? "Insufficient coverage" : "Available-signal index"}</span><strong>{scan.scores.coverage}% signal coverage</strong></div>
+                <p>Composite is shown only when at least three of five component scores can be calculated from returned data.</p>
+              </div>
+            </div>
+
+            <div className="score-section">
+              <div className="subsection-heading"><div><span className="eyebrow">SIGNAL SCORES</span><h3>What the data supports.</h3></div><span className="method-note">0–100 · heuristic indicators</span></div>
+              <div className="score-grid">
+                <ScoreTile label="Vegetation" value={scan.scores.growth} note="Derived from latest valid MODIS NDVI." icon={<Leaf size={17} />} />
+                <ScoreTile label="Water" value={scan.scores.water} note="Derived from modelled 9–27 cm soil moisture." icon={<Droplets size={17} />} />
+                <ScoreTile label="Climate" value={scan.scores.climate} note="Based on forecast maximum temperature and heat days." icon={<ThermometerSun size={17} />} />
+                <ScoreTile label="Nutrition" value={scan.scores.nutrition} note="Only calculated when SoilGrids nitrogen units are usable." icon={<Sprout size={17} />} />
+                <ScoreTile label="Weather pressure" value={scan.scores.environmentalPressure} note="A weather-condition proxy, not observed pest counts." icon={<Activity size={17} />} />
+              </div>
+              <p className="score-disclaimer">These scores are transparent screening heuristics, not laboratory results, crop-specific thresholds or a certified agronomic diagnosis.</p>
+            </div>
+
+            <div className="report-grid report-grid-main">
+              <div className="report-card vegetation-card">
+                <div className="card-heading"><div><span className="eyebrow">01 / FROM SPACE</span><h3>Vegetation over time</h3></div><Satellite size={19} /></div>
+                <NdviChart scan={scan} />
+                <div className="mini-stats">
+                  <Stat label="Latest NDVI" value={numberText(scan.vegetation.latest, 3)} detail={scan.vegetation.latestDate ? dateText(scan.vegetation.latestDate) : "No composite"} />
+                  <Stat label="Previous" value={numberText(scan.vegetation.previous, 3)} />
+                  <Stat label="Trend" value={scan.vegetation.trend === "unknown" ? "Unknown" : scan.vegetation.trend} />
+                </div>
+              </div>
+              <div className="report-card weather-card">
+                <div className="card-heading"><div><span className="eyebrow">02 / SKY & ROOT ZONE</span><h3>Weather conditions</h3></div><CloudSun size={19} /></div>
+                <div className="weather-grid">
+                  <Stat label="Temperature now" value={numberText(scan.weather.temperatureNowC, 1, "°")} icon={<ThermometerSun size={14} />} />
+                  <Stat label="Max · next 7d" value={numberText(scan.weather.temperatureMaxNext7dC, 1, "°")} icon={<Sun size={14} />} />
+                  <Stat label="Rain · past 24h" value={numberText(scan.weather.rainPast24hMm, 1, " mm")} icon={<Droplets size={14} />} />
+                  <Stat label="Rain · next 24h" value={numberText(scan.weather.rainNext24hMm, 1, " mm")} icon={<CloudSun size={14} />} />
+                  <Stat label="Rain · next 7d" value={numberText(scan.weather.rainNext7dMm, 1, " mm")} icon={<Droplets size={14} />} />
+                  <Stat label="Vapour pressure deficit" value={numberText(scan.weather.vpdKpa, 2, " kPa")} icon={<Wind size={14} />} />
+                  <Stat label="Surface moisture" value={numberText(scan.weather.soilSurface, 3)} detail="0–1 cm · m³/m³" />
+                  <Stat label="Root-zone moisture" value={numberText(scan.weather.soilRoot, 3)} detail="9–27 cm · m³/m³" />
+                </div>
+                <div className="weather-footnote">Hourly soil moisture and VPD are modelled values from Open-Meteo, not in-field sensor readings.</div>
+              </div>
+            </div>
+
+            <div className="report-grid report-grid-secondary">
+              <div className="report-card">
+                <div className="card-heading"><div><span className="eyebrow">03 / BELOW THE SURFACE</span><h3>Soil profile</h3></div><Sprout size={19} /></div>
+                <div className="soil-grid">
+                  <Stat label="pH · 0–5 cm" value={numberText(scan.soil.ph?.value ?? null, 2)} detail={scan.soil.ph?.unit} />
+                  <Stat label="Nitrogen" value={numberText(scan.soil.nitrogen?.value ?? null, 2)} detail={scan.soil.nitrogen?.unit} />
+                  <Stat label="Clay" value={numberText(scan.soil.clay?.value ?? null, 1)} detail={scan.soil.clay?.unit} />
+                  <Stat label="Sand" value={numberText(scan.soil.sand?.value ?? null, 1)} detail={scan.soil.sand?.unit} />
+                  <Stat label="CEC" value={numberText(scan.soil.cec?.value ?? null, 1)} detail={scan.soil.cec?.unit} />
+                </div>
+                <div className="weather-footnote">SoilGrids values are gridded predictions for the mapped soil profile, not a sample taken from this field.</div>
+              </div>
+              <div className="report-card">
+                <div className="card-heading"><div><span className="eyebrow">04 / SUNLIGHT</span><h3>Solar radiation</h3></div><Sun size={19} /></div>
+                <div className="solar-stat">
+                  <span className="solar-number">{numberText(scan.solar.averageKwhM2Day, 2)}</span>
+                  <span className="solar-unit">kWh/m²/day</span>
+                </div>
+                <p className="solar-copy">Mean daily all-sky surface shortwave radiation from NASA POWER.</p>
+                <div className="solar-period"><CalendarDays size={15} /> {scan.solar.startDate && scan.solar.endDate ? dateText(scan.solar.startDate) + " — " + dateText(scan.solar.endDate) : "Observation window unavailable"}<span>{scan.solar.daysUsed} valid days</span></div>
+              </div>
+            </div>
+
+            <div className="report-grid report-grid-secondary">
+              <div className="report-card">
+                <div className="card-heading"><div><span className="eyebrow">05 / RISK REGISTER</span><h3>Signals to watch</h3></div><Gauge size={19} /></div>
+                <RiskLine label="Heat exposure" value={scan.risks.heat} explanation="Forecast-temperature screening indicator; not a crop-specific heat injury model." />
+                <RiskLine label="Dry-condition proxy" value={scan.risks.drought} explanation="Calculated only when modelled root-zone moisture is returned." />
+                <RiskLine label="Humid-weather disease proxy" value={scan.risks.humidWeatherDisease} explanation="Weather-condition proxy only; no pathogen or disease detection is performed." />
+                <RiskLine label="Nutrient limitation proxy" value={scan.risks.nutrient} explanation="Shown only when the soil nitrogen units support the scoring formula." />
+                <div className="not-measured"><ShieldCheck size={15} /><span>Pest presence is not measured by these public feeds. No pest score is invented.</span></div>
+              </div>
+              <div className="report-card action-card">
+                <div className="card-heading"><div><span className="eyebrow">06 / FIELD BULLETIN</span><h3>What to check next</h3></div><Activity size={19} /></div>
+                <div className="action-group">
+                  <div className="action-label"><span>01</span><strong>Today</strong></div>
+                  <ul>{scan.bulletin.actionsToday.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                </div>
+                <div className="action-group">
+                  <div className="action-label"><span>02</span><strong>This week</strong></div>
+                  <ul>{scan.bulletin.actionsThisWeek.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                </div>
+                <div className="yield-note"><span className="eyebrow">YIELD OUTLOOK</span><p>{scan.bulletin.yieldNote}</p></div>
+              </div>
+            </div>
+
+            <div className="sources-section" id="sources">
+              <div className="subsection-heading"><div><span className="eyebrow">PROVENANCE / 07</span><h3>Where every signal came from.</h3></div><span className="method-note">Source status from this scan</span></div>
+              <div className="sources-list">{scan.sources.map((source) => <SourceRow key={source.id} source={source} />)}</div>
+              <div className="integrity-note"><ShieldCheck size={17} /><p><strong>Data integrity note.</strong> A missing source does not get replaced with a sample value. The related metric and score remain unavailable, and the composite is recalculated only from supported components.</p></div>
+            </div>
+
+            <div className="report-actions">
+              <button type="button" className="secondary-button" onClick={() => { setScan(null); document.getElementById("scan")?.scrollIntoView({ behavior: "smooth" }); }}>New scan <ArrowRight size={15} /></button>
+              <span>Report generated {localTimestamp(scan.generatedAt)}</span>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="method-section" id="method">
+          <div className="method-heading">
+            <div className="eyebrow"><span>08</span> THE METHOD</div>
+            <h2>Evidence in.<br /><em>Interpretation out.</em></h2>
+            <p>FarmMind does not claim to replace a field visit, soil laboratory or local agronomist. It assembles public datasets into a transparent first read.</p>
+          </div>
+          <div className="method-steps">
+            <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>MODIS vegetation composites provide a repeatable signal of canopy greenness at 250 m resolution.</p></div></article>
+            <article><span>02</span><div><CloudSun size={19} /><h3>Contextualise</h3><p>Hourly and daily weather forecasts add temperature, rainfall, VPD and modelled soil moisture context.</p></div></article>
+            <article><span>03</span><div><Sprout size={19} /><h3>Characterise</h3><p>SoilGrids provides mapped soil properties when its public service is available. No laboratory result is implied.</p></div></article>
+            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>Deterministic heuristics produce transparent screening scores. Optional AI only assists with wording.</p></div></article>
+          </div>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <div className="footer-brand"><span className="brand-mark"><Leaf size={18} /></span><span className="brand-name">farm<span>mind</span></span></div>
+        <p>Field intelligence, grounded in public data.</p>
+        <div className="footer-links"><a href="#method">Methodology</a><a href="#sources">Data sources</a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12} /></a></div>
+        <div className="footer-bottom"><span>© {new Date().getFullYear()} FarmMind</span><span>Built for transparent agricultural decision support</span></div>
+      </footer>
+    </div>
+  );
+}
