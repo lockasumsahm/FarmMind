@@ -230,7 +230,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
     current: "temperature_2m,wind_speed_10m",
     hourly: "precipitation,vapour_pressure_deficit,soil_moisture_0_to_1cm,soil_moisture_9_to_27cm",
     daily: "temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration",
-    past_days: "1",
+    past_days: "2",
     forecast_days: "7",
     timezone: "UTC"
   });
@@ -307,8 +307,11 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
     }));
     const temperatureNowC = finite(data.current?.temperature_2m);
     const windKmh = finite(data.current?.wind_speed_10m);
-    const rainPast24hMm = sumWindow(now - DAY, now);
-    const rainNext24hMm = sumWindow(now, now + DAY);
+    // Hourly precipitation values are aligned to the start of each hour. Use the
+    // last fully completed hour and request two past days so the 24-hour window is complete.
+    const lastCompleteHour = Math.floor(now / 3_600_000) * 3_600_000 - 3_600_000;
+    const rainPast24hMm = sumWindow(lastCompleteHour - DAY, lastCompleteHour);
+    const rainNext24hMm = sumWindow(lastCompleteHour, lastCompleteHour + DAY);
     const rainNext7dMm = hasFullSevenDayRain ? Number(rainValues.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
     const referenceEt0Next7dMm = hasFullSevenDayEt0 ? Number(et0Values.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
     const temperatureMaxNext7dC = hasFullSevenDayMax ? Math.max(...maxValues) : null;
