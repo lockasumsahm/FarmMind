@@ -36,14 +36,14 @@ export async function POST(request: Request) {
     if (!request.headers.get("content-type")?.toLowerCase().includes("multipart/form-data")) {
       return NextResponse.json({error:"Send the photograph as multipart form data."},{status:415});
     }
-    const bytes = await readRequestBytes(request,MAX_BYTES+256*1024);
-    if (bytes === null) return NextResponse.json({error:"The upload must be smaller than 4 MB."},{status:413});
+    const bodyBytes = await readRequestBytes(request,MAX_BYTES+256*1024);
+    if (bodyBytes === null) return NextResponse.json({error:"The upload must be smaller than 4 MB."},{status:413});
     const formHeaders = new Headers(request.headers);
     formHeaders.delete("content-length");
     formHeaders.delete("transfer-encoding");
     let form: FormData;
     try {
-      form = await new Request(request.url,{method:"POST",headers:formHeaders,body:bytes}).formData();
+      form = await new Request(request.url,{method:"POST",headers:formHeaders,body:bodyBytes}).formData();
     } catch {
       return NextResponse.json({error:"The photograph upload could not be read."},{status:400});
     }
