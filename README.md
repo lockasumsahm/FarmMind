@@ -28,6 +28,7 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 | Soil | ISRIC SoilGrids v2 WCS | Topsoil pH, nitrogen, clay, sand and CEC at 0–5 cm, when raster cells are available |
 | Relative root-zone moisture | FAO WaPOR v3 L1-RSM-D | Global 300 m dekadal relative soil-moisture fraction, sampled from the latest Cloud Optimized GeoTIFF with HTTP byte ranges |
 | Agroclimate and solar | NASA POWER Daily API | Daily mean/min/max temperature, precipitation, relative humidity, 2 m wind and all-sky solar radiation; UTC dates and a recent 30-day window |
+| Wholesale prices (Pakistan) | PakDataHub API, attributed to Punjab and Sindh agriculture department market information services | Daily mandi wholesale prices by crop and market; optional free API key; not farm-gate offers or guaranteed sale prices |
 
 All external measurements are fetched by the server at scan time. Source status, source links and the latest available observation date are included in each report.
 
@@ -131,7 +132,7 @@ The GitHub Actions workflow in **.github/workflows/ci.yml** installs dependencie
 
 ## API protection and health
 
-The public API applies request limits by client IP: scan (6 requests per 10 minutes), geocoding (60 per minute), satellite catalogue (20 per 10 minutes), and photo review (5 per hour). Scan JSON is capped at 16 KB. Photo uploads are read with a bounded request-body reader before multipart parsing, in addition to the 4 MB image limit.
+The public API applies request limits by client IP: scan (6 requests per 10 minutes), geocoding (60 per minute), satellite catalogue (20 per 10 minutes), mandi prices (20 per 10 minutes), and photo review (5 per hour). Scan JSON is capped at 16 KB. Photo uploads are read with a bounded request-body reader before multipart parsing, in addition to the 4 MB image limit.
 
 Without Redis credentials, limits are process-local and can reset when a serverless instance restarts. For shared limits across instances, configure the optional Upstash REST variables in `.env.local` or the server environment. The `/api/health` endpoint reports whether distributed rate limiting and optional photo review are configured; it does not expose secrets or probe upstream providers.
 
