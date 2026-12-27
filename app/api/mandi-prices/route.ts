@@ -27,7 +27,7 @@ type PriceRow = {
 function finite(value:unknown):number|null {
   if(value===null||value===undefined||value==="")return null;
   const number=typeof value==="number"?value:Number(value);
-  return Number.isFinite(number)&&number>=0?number:null;
+  return Number.isFinite(number)&&number>0?number:null;
 }
 
 async function load(crop:string,market:string) {
@@ -109,6 +109,8 @@ export async function GET(request:Request) {
     if(!data.length)return NextResponse.json({error:"No recent reported wholesale price was found for this crop and market.",data:[]},{status:404});
     return NextResponse.json(result,{headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
   } catch(error) {
-    return NextResponse.json({error:error instanceof Error?error.message:"Mandi prices are temporarily unavailable."},{status:502,headers:{"Cache-Control":"no-store"}});
+    const message=error instanceof Error?error.message:"Mandi prices are temporarily unavailable.";
+    const status=message.includes("No market or crop match")?404:502;
+    return NextResponse.json({error:message,data:[]},{status,headers:{"Cache-Control":"no-store"}});
   }
 }
