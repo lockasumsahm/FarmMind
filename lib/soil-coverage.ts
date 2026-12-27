@@ -58,10 +58,9 @@ export async function getSoilCoverage(lat:number, lon:number):Promise<FarmScan["
   const task=(async()=>{
     const values=await Promise.all(layers.map(layer=>fetchLayer(layer,lat,lon)));
     const value={ph:values[0],nitrogen:values[1],clay:values[2],sand:values[3],cec:values[4]};
-    if(Object.values(value).some(item=>item!==null)){
-      if(soilCache.size>=250) soilCache.delete(soilCache.keys().next().value as string);
-      soilCache.set(key,{expiresAt:Date.now()+SOIL_CACHE_TTL,value});
-    }
+    if(soilCache.size>=250) soilCache.delete(soilCache.keys().next().value as string);
+    const hasData=Object.values(value).some(item=>item!==null);
+    soilCache.set(key,{expiresAt:Date.now()+(hasData?SOIL_CACHE_TTL:10*60*1000),value});
     return value;
   })();
   soilInFlight.set(key,task);
