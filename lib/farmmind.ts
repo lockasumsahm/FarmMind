@@ -159,15 +159,17 @@ function modisDate(date: Date): string {
   return "A" + date.getUTCFullYear() + String(dayOfYear).padStart(3, "0");
 }
 
-async function fetchJson<T>(url: string, timeoutMs: number): Promise<T> {
+async function fetchJson<T>(url: string, timeoutMs: number, revalidateSeconds = 0): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, {
+    const init: RequestInit & { next?: { revalidate: number } } = {
       signal: controller.signal,
-      cache: "no-store",
       headers: { Accept: "application/json" }
-    });
+    };
+    if (revalidateSeconds > 0) init.next = { revalidate: revalidateSeconds };
+    else init.cache = "no-store";
+    const response = await fetch(url, init);
     if (!response.ok) {
       throw new Error("Source returned HTTP " + response.status);
     }
@@ -195,7 +197,7 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
     latitude: String(latitude), longitude: String(longitude)
   }).toString();
   try {
-    const dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(datesUrl, 8_000);
+    const dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(datesUrl, 8_000, 21_600);
     const available = (dates.dates ?? [])
       .filter(row => typeof row.modis_date === "string" && /^A\d{7}$/.test(row.modis_date)
         && typeof row.calendar_date === "string" && row.calendar_date >= ymd(start) && row.calendar_date <= ymd(now))
@@ -212,8 +214,8 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
     const ndviParams = new URLSearchParams({...common,band:"250m_16_days_NDVI"});
     const qaParams = new URLSearchParams({...common,band:"250m_16_days_pixel_reliability"});
     const [ndviData,qaData] = await Promise.all([
-      fetchJson<{scale?:number|string;subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+ndviParams.toString(),15_000),
-      fetchJson<{subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+qaParams.toString(),15_000)
+      fetchJson<{scale?:number|string;subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+ndviParams.toString(),15_000,21_600),
+      fetchJson<{subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+qaParams.toString(),15_000,21_600)
     ]);
     const parsedScale = typeof ndviData.scale === "string" && ndviData.scale.trim() ? Number(ndviData.scale) : ndviData.scale;
     // MOD13Q1.061 specifies a 0.0001 NDVI scale factor.
@@ -263,7 +265,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
         precipitation_sum?: number[];
         et0_fao_evapotranspiration?: number[];
       };
-    }>(WEATHER_URL + "?" + params.toString(), 12_000);
+    }>(WEATHER_URL + "?" + params.toString(), 12_000, 900);
 
     const now = Date.now();
     const hourly = data.hourly ?? {};
