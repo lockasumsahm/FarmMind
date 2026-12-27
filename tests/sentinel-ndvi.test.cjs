@@ -10,7 +10,7 @@ function load(relative){
  new Function("require","module","exports",compiled)(require,mod,mod.exports);
  return mod.exports;
 }
-const {wgs84ToUtm,calculateNdvi}=load("lib/sentinel-ndvi.ts");
+const {wgs84ToUtm,calculateNdvi,getFieldSamplePoints}=load("lib/sentinel-ndvi.ts");
 test("Multan WGS84 coordinates project into the expected Sentinel-2 UTM tile",()=>{
  const point=wgs84ToUtm(30.19,71.47,32642);
  assert.ok(point);
@@ -28,4 +28,23 @@ test("NDVI uses reflectance and safely rejects invalid denominators",()=>{
  assert.equal(calculateNdvi(0,0),null);
  assert.equal(calculateNdvi(-0.1,0.3),null);
  assert.equal(calculateNdvi(1,NaN),null);
+});
+
+test("field polygons produce up to five in-boundary satellite sample points",()=>{
+ const polygon=[
+  {lat:30.1800,lon:71.4600},
+  {lat:30.2000,lon:71.4600},
+  {lat:30.2000,lon:71.4800},
+  {lat:30.1800,lon:71.4800}
+ ];
+ const points=getFieldSamplePoints(30.19,71.47,polygon);
+ assert.equal(points.length,5);
+ for(const point of points){
+  assert.ok(point.lat>30.18&&point.lat<30.20);
+  assert.ok(point.lon>71.46&&point.lon<71.48);
+ }
+});
+test("point scans remain single-point when no valid polygon is supplied",()=>{
+ assert.deepEqual(getFieldSamplePoints(30.19,71.47,null),[{lat:30.19,lon:71.47}]);
+ assert.deepEqual(getFieldSamplePoints(30.19,71.47,[{lat:30.19,lon:71.47}]),[{lat:30.19,lon:71.47}]);
 });
