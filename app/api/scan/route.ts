@@ -22,7 +22,7 @@ const inputSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const limited = await rateLimitResponse(request,{bucket:"scan",limit:6,windowMs:10*60_000});
+    const limited = await rateLimitResponse(request,{bucket:"scan",limit:8,windowMs:10*60_000});
     if (limited) return limited;
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
       return NextResponse.json({error:"Send scan details as JSON."},{status:415});
