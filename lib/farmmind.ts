@@ -13,6 +13,7 @@ export type SoilValue = {
 };
 
 export type FarmScan = {
+  aiStatus: "not-configured" | "unavailable" | "used";
   input: {
     latitude: number;
     longitude: number;
@@ -284,7 +285,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
           count += 1;
         }
       }
-      return count >= 20 ? Number(sum.toFixed(1)) : null;
+      return count === 24 ? Number(sum.toFixed(1)) : null;
     };
 
     const daily = data.daily ?? {};
@@ -666,6 +667,7 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
   };
 
   return {
+    aiStatus: "not-configured",
     input: {
       latitude: input.latitude,
       longitude: input.longitude,
