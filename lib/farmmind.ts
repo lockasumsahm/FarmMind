@@ -86,8 +86,8 @@ type Input = {
   latitude: number;
   longitude: number;
   crop: string;
-  plantingDate?: string;
-  areaAcres?: number;
+  plantingDate?: string | null;
+  areaAcres?: number | null;
 };
 
 type NdviResult = {
