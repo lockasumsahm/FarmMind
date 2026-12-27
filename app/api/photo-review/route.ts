@@ -43,7 +43,8 @@ export async function POST(request: Request) {
     formHeaders.delete("transfer-encoding");
     let form: FormData;
     try {
-      const formBody = await new Response(bodyBytes).arrayBuffer();
+      const formBody = new ArrayBuffer(bodyBytes.byteLength);
+      new Uint8Array(formBody).set(bodyBytes);
       const formRequest = new Request(request.url,{method:"POST",headers:formHeaders,body:formBody});
       form = await formRequest.formData();
     } catch {
