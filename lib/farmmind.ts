@@ -62,22 +62,7 @@ export type FarmScan = {
     daysUsed: number;
   };
   climateHistory: Array<{date:string;meanC:number|null;maxC:number|null;minC:number|null;rainMm:number|null;humidityPct:number|null;windMps:number|null;solarKwhM2Day:number|null}>;
-  scores: {
-    farmHealth: number | null;
-    coverage: number;
-    growth: number | null;
-    water: number | null;
-    climate: number | null;
-    nutrition: number | null;
-    environmentalPressure: number | null;
-  };
-  risks: {
-    heat: number | null;
-    drought: number | null;
-    humidWeatherDisease: number | null;
-    nutrient: number | null;
-    pestPresence: null;
-  };
+  dataCoverage: { availableSources:number; totalSources:number; percent:number };
   bulletin: {
     headline: string;
     diagnosis: string;
@@ -547,87 +532,18 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
   }
 }
 
-function scoreScan(
-  ndvi: number | null,
-  weather: WeatherResult,
-  soil: FarmScan["soil"]
-): FarmScan["scores"] {
-  const growth = ndvi === null ? null : clamp(Math.round(((ndvi - 0.2) / 0.65) * 100), 5, 100);
-  let water: number | null = null;
-  if (weather.soilRoot !== null) {
-    water = clamp(Math.round(weather.soilRoot * 250), 10, 100);
-    if (weather.rainNext7dMm !== null && weather.rainNext7dMm > 40) water = Math.min(100, water + 10);
-    if (weather.vpdKpa !== null && weather.vpdKpa > 2) water -= 10;
-    water = clamp(water, 5, 100);
-  }
-  let climate: number | null = null;
-  if (weather.temperatureMaxNext7dC !== null) {
-    const heatDays = weather.heatwaveDaysNext7d ?? 0;
-    climate = clamp(
-      Math.round(100 - heatDays * 15 - Math.max(0, weather.temperatureMaxNext7dC - 38) * 3),
-      5,
-      100
-    );
-  }
-  let nutrition: number | null = null;
-  const nitrogen = soil.nitrogen?.value ?? null;
-  const nitrogenUnit = (soil.nitrogen?.unit ?? "").toLowerCase();
-  if (nitrogen !== null && (nitrogenUnit.includes("g/kg") || nitrogenUnit.includes("g kg"))) {
-    const ph = soil.ph?.value ?? null;
-    nutrition = clamp(
-      30 + Math.round(nitrogen * 0.35) - (ph === null ? 0 : Math.round(Math.abs(ph - 6.5) * 8)),
-      10,
-      100
-    );
-  }
-  let environmentalPressure: number | null = null;
-  if (weather.temperatureMaxNext7dC !== null && weather.rainNext7dMm !== null) {
-    environmentalPressure = 80;
-    if (weather.temperatureMaxNext7dC > 32 && weather.rainNext7dMm > 20) environmentalPressure -= 20;
-    if (weather.vpdKpa !== null && weather.vpdKpa < 0.6) environmentalPressure -= 10;
-    environmentalPressure = clamp(environmentalPressure, 15, 100);
-  }
-
-  const components = [
-    { value: growth, weight: 0.3 },
-    { value: water, weight: 0.25 },
-    { value: climate, weight: 0.2 },
-    { value: nutrition, weight: 0.15 },
-    { value: environmentalPressure, weight: 0.1 }
-  ].filter((item): item is { value: number; weight: number } => item.value !== null);
-  const totalWeight = components.reduce((sum, item) => sum + item.weight, 0);
-  const farmHealth = components.length >= 3 && totalWeight > 0
-    ? Math.round(components.reduce((sum, item) => sum + item.value * item.weight, 0) / totalWeight)
-    : null;
-
-  return {
-    farmHealth,
-    coverage: Math.round((components.length / 5) * 100),
-    growth,
-    water,
-    climate,
-    nutrition,
-    environmentalPressure
-  };
-}
-
 function buildBulletin(
   ndvi: NdviResult,
   weather: WeatherResult,
-  soil: SoilResult,
-  scores: FarmScan["scores"]
+  soil: SoilResult
 ): FarmScan["bulletin"] {
   const latest = ndvi.series.length ? ndvi.series[ndvi.series.length - 1] : null;
   const previous = ndvi.series.length > 1 ? ndvi.series[ndvi.series.length - 2] : null;
   const difference = latest && previous ? latest.ndvi - previous.ndvi : null;
   const trend = difference === null ? "unknown" : difference > 0.03 ? "rising" : difference < -0.03 ? "falling" : "steady";
-  const headline = scores.farmHealth === null
-    ? "Not enough verified signals for an overall field score"
-    : scores.farmHealth >= 80
-      ? "The available field signals are broadly favourable"
-      : scores.farmHealth >= 60
-        ? "Mixed signals call for a closer field check"
-        : "The available signals point to elevated field stress";
+  const headline = latest || weather.status.status !== "unavailable" || soil.status.status !== "unavailable"
+    ? "Verified observations are ready for field review"
+    : "The connected public feeds returned limited field observations";
 
   const facts: string[] = [];
   if (latest) facts.push("The latest valid MODIS NDVI composite is " + latest.ndvi.toFixed(3) + " from " + latest.date + ".");
@@ -694,13 +610,12 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
   const previous = ndvi.series.length > 1 ? ndvi.series[ndvi.series.length - 2] : null;
   const difference = latest && previous ? latest.ndvi - previous.ndvi : null;
   const trend = difference === null ? "unknown" : difference > 0.03 ? "rising" : difference < -0.03 ? "falling" : "steady";
-  const scores = scoreScan(latest?.ndvi ?? null, weather, soil.soil);
-  const risks = {
-    heat: weather.temperatureMaxNext7dC === null ? null : clamp(Math.round((weather.temperatureMaxNext7dC - 32) * 12), 0, 100),
-    drought: scores.water === null ? null : 100 - scores.water,
-    humidWeatherDisease: scores.environmentalPressure === null ? null : 100 - scores.environmentalPressure,
-    nutrient: scores.nutrition === null ? null : 100 - scores.nutrition,
-    pestPresence: null
+  const sources = [ndvi.status, weather.status, soil.status, solar.status];
+  const availableSources = sources.filter(source=>source.status!=="unavailable").length;
+  const dataCoverage = {
+    availableSources,
+    totalSources:sources.length,
+    percent:Math.round(availableSources/sources.length*100)
   };
 
   return {
@@ -740,10 +655,9 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
     soil: soil.soil,
     solar: solar.solar,
     climateHistory: solar.history,
-    scores,
-    risks,
-    bulletin: buildBulletin(ndvi, weather, soil, scores),
-    sources: [ndvi.status, weather.status, soil.status, solar.status],
+    dataCoverage,
+    bulletin: buildBulletin(ndvi, weather, soil),
+    sources,
     generatedAt: new Date().toISOString()
   };
 }
