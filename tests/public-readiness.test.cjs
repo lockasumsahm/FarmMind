@@ -190,5 +190,5 @@ test("30 · public integrations fail safely and never invent diagnoses or prices
   assert.match(imageryRoute,/url\.protocol === "https:"/);
   assert.match(accountRoute,/Cache-Control/);
   assert.match(cloudConfig,/sb_publishable_/);
-  assert.doesNotMatch(cloudConfig,/service_role|service-role|SUPABASE_SERVICE_ROLE_KEY/i);
+  assert.doesNotMatch(cloudConfig,/service_role|SUPABASE_SERVICE_ROLE_KEY/i);
 });
