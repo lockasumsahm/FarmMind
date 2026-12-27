@@ -40,7 +40,7 @@ function safeCogUrl(value:unknown):string|null {
 }
 
 export function wgs84ToUtm(latitude:number,longitude:number,epsg:number):{x:number;y:number}|null {
-  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>84||Math.abs(latitude)<-80||longitude< -180||longitude>180)return null;
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||latitude>84||latitude< -80||longitude< -180||longitude>180)return null;
   const northern=epsg>=32601&&epsg<=32660;
   const southern=epsg>=32701&&epsg<=32760;
   if(!northern&&!southern)return null;
