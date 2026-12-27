@@ -43,7 +43,9 @@ export async function POST(request: Request) {
     formHeaders.delete("transfer-encoding");
     let form: FormData;
     try {
-      form = await new Request(request.url,{method:"POST",headers:formHeaders,body:bodyBytes}).formData();
+      const formBody = await new Response(bodyBytes).arrayBuffer();
+      const formRequest = new Request(request.url,{method:"POST",headers:formHeaders,body:formBody});
+      form = await formRequest.formData();
     } catch {
       return NextResponse.json({error:"The photograph upload could not be read."},{status:400});
     }
