@@ -642,6 +642,7 @@ export default function FarmMindApp() {
 
             <CropIntelligence
               crop={scan.input.crop}
+              fieldKey={scan.input.latitude.toFixed(6) + "," + scan.input.longitude.toFixed(6)}
               plantingDate={scan.input.plantingDate}
               variety={scan.input.variety}
               soilTexture={scan.input.soilTexture}
