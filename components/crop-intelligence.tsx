@@ -30,6 +30,9 @@ import {
 type CropIntelligenceProps = {
   crop: string;
   plantingDate: string | null;
+  variety: string | null;
+  soilTexture: string | null;
+  irrigationMethod: string | null;
   region: string;
   weather: CropWeatherContext;
   soil: CropSoilContext;
@@ -57,6 +60,9 @@ function StageLabel({ profile, plantingDate }: { profile: CropProfile; plantingD
 export function CropIntelligence({
   crop,
   plantingDate,
+  variety,
+  soilTexture,
+  irrigationMethod,
   region,
   weather,
   soil,
@@ -111,6 +117,14 @@ export function CropIntelligence({
           <strong>{isPakistan ? profile.pakistanSeason : profile.globalSeason}</strong>
           <small>{profile.scientificName}</small>
         </div>
+      </div>
+
+      <div className="crop-field-profile-strip">
+        <span className="crop-field-profile-title">YOUR FIELD PROFILE</span>
+        <div><small>VARIETY / HYBRID</small><strong>{variety || "Not recorded"}</strong></div>
+        <div><small>SOIL TEXTURE</small><strong>{soilTexture || "Not confirmed"}</strong></div>
+        <div><small>IRRIGATION</small><strong>{irrigationMethod || "Not specified"}</strong></div>
+        <div><small>PLANTING DATE</small><strong>{plantingDate || "Not recorded"}</strong></div>
       </div>
 
       <div className="crop-personal-grid">
