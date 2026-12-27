@@ -41,13 +41,14 @@ export function MandiPrices({crop,market}:{crop:string;market:string}) {
   const [rows,setRows]=useState<PriceRow[]>([]);
   const [latestDate,setLatestDate]=useState<string|null>(null);
   const [message,setMessage]=useState("");
+  const [attempt,setAttempt]=useState(0);
 
   useEffect(()=>{
     if(!crop||!market){setStatus("empty");return;}
     const controller=new AbortController();
-    setStatus("loading");setMessage("");setRows([]);
+    setStatus("loading");setMessage("");setRows([]);setLatestDate(null);
     const params=new URLSearchParams({crop:crop.toLowerCase().replace(/[^a-z0-9_-]+/g,"-"),market});
-    fetch("/api/mandi-prices?"+params.toString(),{signal:controller.signal,cache:"no-store"})
+    fetch("/api/mandi-prices?"+params.toString(),{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]),cache:"no-store"})
       .then(async response=>{
         const payload=await response.json() as Payload;
         if(controller.signal.aborted)return;
@@ -64,7 +65,7 @@ export function MandiPrices({crop,market}:{crop:string;market:string}) {
         setStatus("error");
       });
     return ()=>controller.abort();
-  },[crop,market]);
+  },[crop,market,attempt]);
 
   return (
     <section className="report-card mandi-prices">
@@ -83,7 +84,7 @@ export function MandiPrices({crop,market}:{crop:string;market:string}) {
         </div>
       ):null}
       {status==="empty"?<div className="mandi-state"><MapPin size={16}/>{message||"No recent reported price was found for this crop and market."}</div>:null}
-      {status==="error"?<div className="mandi-state mandi-error"><CircleAlert size={16}/>{message}</div>:null}
+      {status==="error"?<><div className="mandi-state mandi-error" role="alert"><CircleAlert size={16}/>{message}</div><div className="mandi-links"><button type="button" className="secondary-button" onClick={()=>setAttempt(n=>n+1)}>Retry market lookup</button><a href="https://www.amis.pk/" target="_blank" rel="noreferrer">Official Punjab market reports <ArrowUpRight size={13}/></a></div></>:null}
       {status==="ready"?(
         <>
           <div className="mandi-meta"><span>{rows[0]?.market} · {rows[0]?.province??rows[0]?.region}</span><strong>Latest report {latestDate}</strong></div>

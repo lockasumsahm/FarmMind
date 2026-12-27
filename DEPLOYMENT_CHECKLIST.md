@@ -53,3 +53,10 @@ Never add a Supabase service-role key, database password or other secret to a `N
 The GitHub Actions suite must pass on the exact production commit. Then verify the production URL, `/api/health`, `/robots.txt`, `/sitemap.xml`, `/privacy`, `/terms`, browser console, mobile navigation, account email flows and at least one real scan from a representative district.
 
 A successful build is not proof of agronomic accuracy or farmer benefit. Do not describe FarmMind as a disease diagnosis, irrigation prescription, yield forecast or replacement for local agricultural advice.
+
+
+### Technical release checks (required)
+
+- Run `npm run audit` and resolve high/critical production dependency advisories; the CI security gate must pass.
+- Confirm both representative scans return valid source metadata, with at least one usable forecast and one quality-screened satellite observation across the two locations. Partial soil coverage is acceptable only if missing layers remain null and visible as unavailable.
+- Confirm the live deployed version matches the tested commit. Check optional services using actual configured production credentials; missing credentials, anonymous cloud access checks and account-form tests do not establish successful AI reviews, price retrieval or email delivery.

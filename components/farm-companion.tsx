@@ -84,6 +84,7 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
   const [scenes, setScenes] = useState<SatelliteScene[]>([]);
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteError, setSatelliteError] = useState("");
+  const [satelliteAttempt,setSatelliteAttempt]=useState(0);
   const [satelliteSource, setSatelliteSource] = useState("https://earth-search.aws.element84.com/v1/");
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
@@ -120,7 +121,7 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
           longitude: String(longitude)
         });
         const response = await fetch("/api/imagery?" + query.toString(), {
-          signal: controller.signal,
+          signal: AbortSignal.any([controller.signal,AbortSignal.timeout(22000)]),
           cache: "no-store"
         });
         const data = await response.json();
@@ -143,7 +144,7 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [latitude, longitude, view]);
+  }, [latitude, longitude, view,satelliteAttempt]);
 
   useEffect(() => {
     function refresh(){try{setSavedFields(readFieldBook(localStorage.getItem(FIELD_BOOK_KEY)));setFieldbookError("");}catch(e){setFieldbookError(e instanceof Error?e.message:"Saved fields could not be read.");}}
@@ -364,6 +365,7 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
           <ShieldCheck size={14} />
           <span>Contains modified Copernicus Sentinel data and USGS Landsat Collection 2 data. Acquisition date and cloud cover are catalogue metadata. These thumbnails cover the surrounding scene, not a cropped image of your farm. They are not live and may contain clouds.</span>
         </div>
+      {hasLocation&&satelliteError&&!satelliteLoading?<button type="button" className="secondary-button" onClick={()=>setSatelliteAttempt(n=>n+1)}>Retry satellite search</button>:null}
       </section> : null}
 
       {view === "all" || view === "photo" ? <><section className="photo-module">

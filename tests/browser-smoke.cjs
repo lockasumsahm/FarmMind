@@ -49,6 +49,12 @@ async function main(){
  assert.equal(lahoreScan.input.latitude,31.52);assert.equal(lahoreScan.input.boundary.length,4);assert.ok(Array.isArray(lahoreScan.sources));assert.equal(lahoreScan.sources.length,5);
  assert.equal(lahoreScan.dataCoverage.availableSources,lahoreScan.sources.filter(s=>s.status!=="unavailable").length);
  assert.ok(lahoreScan.climateHistory.every(d=>typeof d.date==="string"&&d.date.length===10&&!Number.isNaN(Date.parse(d.date+"T00:00:00Z"))));
+ // Require actual usable data, not merely HTTP success.
+ const usableWeather=s=>s.sources.find(x=>x.id==="weather")?.status!=="unavailable"&&s.weather.forecast.some(d=>Number.isFinite(d.maxC)&&Number.isFinite(d.rainMm));
+ const usableVegetation=s=>s.sources.find(x=>x.id==="ndvi")?.status!=="unavailable"&&Number.isFinite(s.vegetation.latest)&&!!s.vegetation.latestDate&&s.vegetation.series.length>0;
+ assert.ok([scan,lahoreScan].some(usableWeather),"Live data release gate: no usable weather forecast in either representative district.");
+ assert.ok([scan,lahoreScan].some(usableVegetation),"Live data release gate: no usable satellite vegetation observation in either representative district.");
+ console.log("LIVE COVERAGE PASS: usable forecast and quality-screened vegetation observation across Multan and Lahore.");
  console.log("SECOND LOCATION PASS: Lahore public-provider scan returned without fabricated source values.");
  const geo=await fetch(base+"/api/geocode?q=Multan",{signal:AbortSignal.timeout(15000)});
  const places=await geo.json();if(geo.ok){assert.ok(Array.isArray(places.results));console.log("LIVE GEOCODING",places.results.length,"results");}else{assert.ok([502,504].includes(geo.status));console.log("UPSTREAM GEOCODING UNAVAILABLE",geo.status);}
@@ -119,7 +125,7 @@ async function main(){
  await navigate("/crop-doctor","Crop doctor");await page.locator(".photo-module").waitFor();assert.equal(await page.locator(".satellite-module").count(),0);
  await page.locator('.photo-module input[type="file"]').setInputFiles({name:"test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=","base64")});
  await page.getByAltText("Selected crop photograph preview").waitFor();
- await page.getByRole("button",{name:"Review crop photograph"}).click();await page.locator(".photo-error").waitFor();assert.match(await page.locator(".photo-error").innerText(),/not configured/);await page.getByRole("heading",{name:"Wheat visual checklist"}).count();await page.getByLabel("Guided crop inspection",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Review crop photograph"}).click();await page.locator(".photo-error").waitFor();assert.match(await page.locator(".photo-error").innerText(),/not configured/);await page.getByLabel("Guided crop inspection",{exact:true}).waitFor();
  await navigate("/workspace","My workspace");await page.getByRole("button",{name:"Clear active field"}).click();await page.waitForURL("**/scan");assert.equal(await page.locator("#crop-select").inputValue(),"");
  assert.deepEqual(errors,[]);
  console.log("BROWSER PASS: GPS, boundaries, GeoJSON, fieldbook, scan report, crop stages, journal, water inputs, print action, crop search, photo preview and missing-key handling.");

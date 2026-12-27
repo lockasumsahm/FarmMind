@@ -41,7 +41,7 @@ export async function GET(request: Request) {
     };
 
     const results = (payload.results ?? [])
-      .filter((item) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude))
+      .filter((item) => typeof item.latitude==="number"&&Number.isFinite(item.latitude)&&Math.abs(item.latitude)<=60&&typeof item.longitude==="number"&&Number.isFinite(item.longitude)&&Math.abs(item.longitude)<=180&&typeof item.name==="string"&&item.name.trim().length>0)
       .map((item) => ({
         id: item.id,
         name: item.name ?? "Unknown place",
