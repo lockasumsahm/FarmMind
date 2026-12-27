@@ -16,7 +16,7 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 - Server-side public API requests
 - Copernicus Sentinel-2 L2A scene discovery through the public Earth Search STAC API
 - Browser geolocation, requested only after the user presses the location button
-- Optional OpenAI text and image review
+- Optional OpenAI image review
 - Curated crop profiles with stage-aware field checks and a searchable crop library
 
 ## Data sources
@@ -96,11 +96,11 @@ The satellite gallery searches for real Sentinel-2 L2A acquisitions around the s
 
 The seven-day weather outlook also includes FAO-56 reference evapotranspiration (ET₀). This is a reference value for well-watered grass, not a crop-specific irrigation prescription or a direct measurement of field water use.
 
-The crop photo reviewer accepts JPEG, PNG and WebP images up to 8 MB. It is optional and requires a server-side OpenAI key. Images are sent to the configured AI provider only when the user submits a review. FarmMind does not persist the uploaded image. The response is an AI-assisted visual observation, not a confirmed diagnosis or treatment prescription. Users should verify observations in the field and seek local agronomic advice for consequential decisions.
+The crop photo reviewer accepts JPEG, PNG and WebP images up to 4 MB. It is optional and requires a server-side OpenAI key. Images are sent to the configured AI provider only when the user submits a review. FarmMind does not persist the uploaded image. The response is an AI-assisted visual observation, not a confirmed diagnosis or treatment prescription. Users should verify observations in the field and seek local agronomic advice for consequential decisions.
 
 ## Optional AI synthesis
 
-The live-data scan and deterministic bulletin work without an AI key.
+The live-data scan and deterministic bulletin do not use an AI key. The optional photo reviewer requires a configured key; it does not receive field coordinates.
 
 To enable AI-assisted wording and photo review, set a server-side **OPENAI_API_KEY**. You can set **OPENAI_VISION_MODEL** separately for image review. The AI is asked to rewrite the returned evidence into cautious language. It does not calculate the scores, supply missing values or make a yield estimate. If the key is missing, the provider is unavailable or the response fails validation, the deterministic bulletin is retained.
 
