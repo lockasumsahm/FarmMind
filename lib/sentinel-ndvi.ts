@@ -82,37 +82,91 @@ export function calculateNdvi(red:number,nir:number):number|null {
   return Number.isFinite(value)&&value>=-1&&value<=1?value:null;
 }
 
-async function readPixel(
+export type FieldPoint = {lat:number;lon:number};
+
+function pointInPolygon(point:FieldPoint,polygon:FieldPoint[]):boolean {
+  let inside=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+    const xi=polygon[i].lon,yi=polygon[i].lat;
+    const xj=polygon[j].lon,yj=polygon[j].lat;
+    const crosses=(yi>point.lat)!==(yj>point.lat)
+      &&point.lon<(xj-xi)*(point.lat-yi)/(yj-yi)+xi;
+    if(crosses)inside=!inside;
+  }
+  return inside;
+}
+
+export function getFieldSamplePoints(
+  latitude:number,
+  longitude:number,
+  boundary?:FieldPoint[]|null
+):FieldPoint[] {
+  if(!boundary||boundary.length<3)return [{lat:latitude,lon:longitude}];
+  const minLat=Math.min(...boundary.map(point=>point.lat));
+  const maxLat=Math.max(...boundary.map(point=>point.lat));
+  const minLon=Math.min(...boundary.map(point=>point.lon));
+  const maxLon=Math.max(...boundary.map(point=>point.lon));
+  const fractions=[0.2,0.5,0.8];
+  const candidates:FieldPoint[]=[];
+  for(const latFraction of fractions){
+    for(const lonFraction of fractions){
+      const point={lat:minLat+(maxLat-minLat)*latFraction,lon:minLon+(maxLon-minLon)*lonFraction};
+      if(pointInPolygon(point,boundary))candidates.push(point);
+    }
+  }
+  if(!candidates.length){
+    const average={lat:boundary.reduce((sum,p)=>sum+p.lat,0)/boundary.length,lon:boundary.reduce((sum,p)=>sum+p.lon,0)/boundary.length};
+    return [pointInPolygon(average,boundary)?average:boundary[0]];
+  }
+  if(candidates.length<=5)return candidates;
+  return [0,2,4,6,8].map(index=>candidates[Math.min(candidates.length-1,Math.round(index*(candidates.length-1)/8))]);
+}
+
+async function readPixels(
   href:string,
-  coordinate:{x:number;y:number},
+  coordinates:Array<{x:number;y:number}>,
   scale:number,
   offset:number,
   nodata:number|null
-):Promise<number|null> {
+):Promise<Array<number|null>> {
   const tiff=await fromUrl(href,{maxRanges:4},AbortSignal.timeout(12_000));
   const image=await tiff.getImage();
   const bbox=image.getBoundingBox();
+  if(!bbox||bbox.length!==4)return coordinates.map(()=>null);
   const [west,south,east,north]=bbox;
   const width=image.getWidth(),height=image.getHeight();
-  if(!bbox||bbox.length!==4||width<1||height<1||!(west<=coordinate.x&&coordinate.x<east&&south<coordinate.y&&coordinate.y<=north))return null;
-  const x=Math.min(width-1,Math.floor((coordinate.x-west)/(east-west)*width));
-  const y=Math.min(height-1,Math.floor((north-coordinate.y)/(north-south)*height));
-  const raster=await image.readRasters({window:[x,y,x+1,y+1],samples:[0],interleave:true});
-  const raw=Number(raster[0]);
-  const missing=nodata??image.getGDALNoData();
-  if(!Number.isFinite(raw)||(missing!==null&&missing!==undefined&&raw===missing))return null;
-  const value=raw*scale+offset;
-  return Number.isFinite(value)?value:null;
+  if(width<1||height<1||!(west<east&&south<north))return coordinates.map(()=>null);
+  const values:Array<number|null>=[];
+  for(const coordinate of coordinates){
+    if(!(west<=coordinate.x&&coordinate.x<east&&south<coordinate.y&&coordinate.y<=north)){
+      values.push(null);continue;
+    }
+    const x=Math.min(width-1,Math.floor((coordinate.x-west)/(east-west)*width));
+    const y=Math.min(height-1,Math.floor((north-coordinate.y)/(north-south)*height));
+    const raster=await image.readRasters({window:[x,y,x+1,y+1],samples:[0],interleave:true});
+    const raw=Number(raster[0]);
+    const missing=nodata??image.getGDALNoData();
+    if(!Number.isFinite(raw)||(missing!==null&&missing!==undefined&&raw===missing)){
+      values.push(null);continue;
+    }
+    const value=raw*scale+offset;
+    values.push(Number.isFinite(value)?value:null);
+  }
+  return values;
 }
 
-async function sampleScene(feature:StacFeature,latitude:number,longitude:number):Promise<{date:string;ndvi:number}|null> {
+async function sampleScene(
+  feature:StacFeature,
+  samplePoints:FieldPoint[]
+):Promise<{date:string;ndvi:number;samples:number}|null> {
   const properties=feature.properties??{};
   const date=properties.datetime;
   const epsg=properties["proj:epsg"];
   const assets=feature.assets??{};
   if(!date||!Number.isFinite(Date.parse(date))||typeof epsg!=="number")return null;
-  const projected=wgs84ToUtm(latitude,longitude,epsg);
-  if(!projected)return null;
+  const projected=samplePoints.map(point=>wgs84ToUtm(point.lat,point.lon,epsg));
+  if(projected.some(point=>point===null))return null;
+  const coordinates=projected as Array<{x:number;y:number}>;
 
   const red=assets.red,nir=assets.nir,scl=assets.scl;
   const redUrl=safeCogUrl(red?.href),nirUrl=safeCogUrl(nir?.href),sclUrl=safeCogUrl(scl?.href);
@@ -123,22 +177,31 @@ async function sampleScene(feature:StacFeature,latitude:number,longitude:number)
     ||!Number.isFinite(redBand.offset??0)||!Number.isFinite(nirBand.offset??0))return null;
 
   try {
-    const [redValue,nirValue,sclValue]=await Promise.all([
-      readPixel(redUrl,projected,redBand.scale,redBand.offset??0,redBand.nodata??null),
-      readPixel(nirUrl,projected,nirBand.scale,nirBand.offset??0,nirBand.nodata??null),
-      readPixel(sclUrl,projected,1,0,sclBand?.nodata??0)
+    const [redValues,nirValues,sclValues]=await Promise.all([
+      readPixels(redUrl,coordinates,redBand.scale,redBand.offset??0,redBand.nodata??null),
+      readPixels(nirUrl,coordinates,nirBand.scale,nirBand.offset??0,nirBand.nodata??null),
+      readPixels(sclUrl,coordinates,1,0,sclBand?.nodata??0)
     ]);
-    // Sen2Cor classes 4 (vegetation) and 5 (not vegetated) are clear land.
-    // Water, shadows, cloud classes, snow/ice and no-data are excluded.
-    if(sclValue!==4&&sclValue!==5)return null;
-    if(redValue===null||nirValue===null)return null;
-    const ndvi=calculateNdvi(redValue,nirValue);
-    if(ndvi===null)return null;
-    return {date:date.slice(0,10),ndvi:Number(ndvi.toFixed(4))};
+    const valid:number[]=[];
+    for(let index=0;index<coordinates.length;index++){
+      // Sen2Cor classes 4 (vegetation) and 5 (not vegetated) are clear land.
+      // Water, shadows, cloud classes, snow/ice and no-data are excluded.
+      if(sclValues[index]!==4&&sclValues[index]!==5)continue;
+      const redValue=redValues[index],nirValue=nirValues[index];
+      if(redValue===null||nirValue===null)continue;
+      const ndvi=calculateNdvi(redValue,nirValue);
+      if(ndvi!==null)valid.push(ndvi);
+    }
+    if(!valid.length)return null;
+    valid.sort((a,b)=>a-b);
+    const middle=Math.floor(valid.length/2);
+    const median=valid.length%2?valid[middle]:(valid[middle-1]+valid[middle])/2;
+    return {date:date.slice(0,10),ndvi:Number(median.toFixed(4)),samples:valid.length};
   } catch { return null; }
 }
 
-async function load(latitude:number,longitude:number):Promise<SentinelNdviResult> {
+async function load(latitude:number,longitude:number,boundary?:FieldPoint[]|null):Promise<SentinelNdviResult> {
+  const samplePoints=getFieldSamplePoints(latitude,longitude,boundary);
   try {
     const now=new Date();
     const start=new Date(now.getTime()-120*DAY);
@@ -169,14 +232,14 @@ async function load(latitude:number,longitude:number):Promise<SentinelNdviResult
       .slice(0,5);
     if(!features.length)return unavailable("No recent Sentinel-2 L2A scenes with red, near-infrared and scene-classification COGs were returned.");
 
-    const sampled=await Promise.all(features.map(feature=>sampleScene(feature,latitude,longitude)));
-    const byDate=new Map<string,number>();
+    const sampled=await Promise.all(features.map(feature=>sampleScene(feature,samplePoints)));
+    const byDate=new Map<string,{ndvi:number;samples:number}>();
     for(const item of sampled){
       if(!item)continue;
       const existing=byDate.get(item.date);
-      if(existing===undefined)byDate.set(item.date,item.ndvi);
+      if(existing===undefined)byDate.set(item.date,{ndvi:item.ndvi,samples:item.samples});
     }
-    const series=[...byDate.entries()].map(([date,ndvi])=>({date,ndvi})).sort((a,b)=>a.date.localeCompare(b.date));
+    const series=[...byDate.entries()].map(([date,value])=>({date,ndvi:value.ndvi,samples:value.samples})).sort((a,b)=>a.date.localeCompare(b.date));
     if(!series.length)return unavailable("Recent Sentinel-2 scenes were found, but the selected pixel was cloud, shadow, water, snow or no-data in every sampled scene.");
     const latestDate=series[series.length-1].date;
     const ageDays=(Date.now()-Date.parse(latestDate+"T00:00:00Z"))/DAY;
@@ -185,20 +248,21 @@ async function load(latitude:number,longitude:number):Promise<SentinelNdviResult
       series,
       latestDate,
       status,
-      detail:series.length+" clear-pixel Sentinel-2 L2A NDVI observations sampled from 10 m red and near-infrared COGs. The 20 m Sen2Cor scene-classification layer retains only clear vegetation/bare-soil pixels; cloud, shadow, water, snow and no-data pixels are excluded. Latest observation is "+Math.floor(ageDays)+" days old. This is a point sample, not a whole-field average."
+      detail:series.length+" Sentinel-2 L2A NDVI observations sampled from 10 m red and near-infrared COGs. Each acquisition uses the median of up to "+samplePoints.length+" "+(boundary&&boundary.length>=3?"points inside the supplied field boundary":"selected coordinate sample")+"; the 20 m Sen2Cor scene-classification layer retains only clear vegetation/bare-soil pixels. Cloud, shadow, water, snow and no-data pixels are excluded. Latest observation is "+Math.floor(ageDays)+" days old."
     };
   } catch(error) {
     return unavailable(error instanceof Error?"Sentinel-2 point sampling failed: "+error.message:"Sentinel-2 point sampling failed.");
   }
 }
 
-export async function getSentinelNdvi(latitude:number,longitude:number):Promise<SentinelNdviResult> {
-  const key=latitude.toFixed(5)+","+longitude.toFixed(5);
+export async function getSentinelNdvi(latitude:number,longitude:number,boundary?:FieldPoint[]|null):Promise<SentinelNdviResult> {
+  const boundaryKey=boundary?.map(point=>point.lat.toFixed(5)+","+point.lon.toFixed(5)).join(";")??"point";
+  const key=latitude.toFixed(5)+","+longitude.toFixed(5)+":"+boundaryKey;
   const cached=cache.get(key);
   if(cached&&cached.expiresAt>Date.now())return cached.value;
   const running=pending.get(key);
   if(running)return running;
-  const task=load(latitude,longitude);
+  const task=load(latitude,longitude,boundary);
   pending.set(key,task);
   try {
     const value=await task;
