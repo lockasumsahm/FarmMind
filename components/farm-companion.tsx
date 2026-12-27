@@ -243,7 +243,7 @@ export default function FarmCompanion({ latitude, longitude, crop }: Props) {
           <div className="eyebrow">ON-THE-GROUND EVIDENCE</div>
           <h3>Bring a crop photo into the field report.</h3>
           <p>Take a close-up of a leaf, stem, fruit or whole plant. FarmMind can describe visible signs and suggest simple checks. It cannot confirm a disease from one photo.</p>
-          <div className="photo-privacy"><ShieldCheck size={15} /> Images are submitted only when you press review and are not stored by FarmMind.</div>
+          <div className="photo-privacy"><ShieldCheck size={15} /> Images are sent to the configured AI provider only after you request a review. FarmMind does not save the upload.</div>
         </div>
 
         <div className="photo-workspace">
