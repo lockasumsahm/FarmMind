@@ -192,7 +192,9 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
     latitude: String(latitude), longitude: String(longitude)
   }).toString();
   try {
-    const dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(datesUrl, 10_000, 21_600);
+    let dates: { dates?: Array<{ modis_date?: string; calendar_date?: string }> };
+    try { dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(datesUrl, 25_000, 21_600); }
+    catch(error) { return {series:[],status:sourceStatus("ndvi","NASA MODIS NDVI","unavailable","NASA MODIS acquisition-date lookup failed: "+(error instanceof Error?error.message:"unknown provider error"),null,"https://modis.ornl.gov/")}; }
     const available = (dates.dates ?? [])
       .filter(row => typeof row.modis_date === "string" && /^A\d{7}$/.test(row.modis_date)
         && typeof row.calendar_date === "string" && row.calendar_date >= ymd(start) && row.calendar_date <= ymd(now))
@@ -208,7 +210,9 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
       startDate:available[0].modis_date!,endDate:available[available.length-1].modis_date!,
       kmAboveBelow:"0",kmLeftRight:"0"
     });
-    const data=await fetchJson<{subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+params.toString(),25_000,21_600);
+    let data: {subset?:ModisSubsetRow[]};
+    try { data=await fetchJson<{subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+params.toString(),25_000,21_600); }
+    catch(error) { return {series:[],status:sourceStatus("ndvi","NASA MODIS NDVI","unavailable","NASA MODIS all-band subset failed: "+(error instanceof Error?error.message:"unknown provider error"),null,"https://modis.ornl.gov/")}; }
     const all=data.subset??[];
     const ndviRows=all.filter(row=>row.band==="250m_16_days_NDVI");
     const qaRows=all.filter(row=>row.band==="250m_16_days_pixel_reliability");
