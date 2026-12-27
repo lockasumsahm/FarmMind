@@ -14,7 +14,9 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 - Zod request validation
 - Lucide icons
 - Server-side public API requests
-- Optional OpenAI narrative synthesis
+- Copernicus Sentinel-2 L2A scene discovery through the public Earth Search STAC API
+- Browser geolocation, requested only after the user presses the location button
+- Optional OpenAI text and image review
 
 ## Data sources
 
@@ -26,6 +28,12 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 | Solar | NASA POWER | Daily all-sky surface shortwave radiation |
 
 All external measurements are fetched by the server at scan time. Source status, source links and the latest available observation date are included in each report.
+
+FarmMind also searches the public Earth Search STAC catalogue for Sentinel-2 L2A scenes intersecting the selected point. The imagery gallery displays the catalogue thumbnail, acquisition timestamp and cloud-cover metadata returned for each scene. It does not create synthetic imagery or describe a satellite acquisition as live video. Earth Search is a best-effort public service and does not provide a production availability guarantee.
+
+- [Earth Search STAC API](https://earth-search.aws.element84.com/v1/)
+- [Earth Search service and asset notes](https://github.com/Element84/earth-search)
+- [Copernicus Sentinel-2 Level-2A collection documentation](https://documentation.dataspace.copernicus.eu/APIs/STAC.html)
 
 ### Important source availability note
 
@@ -60,11 +68,19 @@ The scores are screening heuristics, not validated crop-specific agronomic thres
 
 The formulas are visible in **lib/farmmind.ts**. Change them only with a documented agronomic rationale and appropriate validation.
 
+## GPS and field photographs
+
+The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt. FarmMind uses the returned point for the requested scan and does not run continuous location tracking.
+
+The satellite gallery searches for real Sentinel-2 L2A acquisitions around the selected point. Scene dates and cloud-cover values come from the STAC catalogue. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
+
+The crop photo reviewer accepts JPEG, PNG and WebP images up to 8 MB. It is optional and requires a server-side OpenAI key. Images are sent to the configured AI provider only when the user submits a review. FarmMind does not persist the uploaded image. The response is an AI-assisted visual observation, not a confirmed diagnosis or treatment prescription. Users should verify observations in the field and seek local agronomic advice for consequential decisions.
+
 ## Optional AI synthesis
 
 The live-data scan and deterministic bulletin work without an AI key.
 
-To enable AI-assisted wording, set a server-side **OPENAI_API_KEY**. The AI is asked to rewrite the returned evidence into cautious language. It does not calculate the scores, supply missing values or make a yield estimate. If the key is missing, the provider is unavailable or the response fails validation, the deterministic bulletin is retained.
+To enable AI-assisted wording and photo review, set a server-side **OPENAI_API_KEY**. You can set **OPENAI_VISION_MODEL** separately for image review. The AI is asked to rewrite the returned evidence into cautious language. It does not calculate the scores, supply missing values or make a yield estimate. If the key is missing, the provider is unavailable or the response fails validation, the deterministic bulletin is retained.
 
 Never put a secret in a client-side variable, source file, commit, or public repository.
 
@@ -99,6 +115,8 @@ The GitHub Actions workflow in **.github/workflows/ci.yml** installs dependencie
 - **/** — FarmMind application
 - **/api/geocode?q=...** — Open-Meteo place search
 - **/api/scan** — validated field scan
+- **/api/imagery?latitude=...&longitude=...** — Sentinel-2 scene search
+- **/api/photo-review** — optional farmer-submitted image review
 
 ## Scope and limitations
 
