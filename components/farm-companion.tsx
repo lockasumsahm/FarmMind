@@ -22,6 +22,8 @@ type SatelliteScene = {
   date: string | null;
   cloudCover: number | null;
   platform: string;
+  collection: string;
+  resolutionM: number | null;
   previewUrl: string;
   sceneUrl: string | null;
 };
@@ -79,7 +81,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
   const [scenes, setScenes] = useState<SatelliteScene[]>([]);
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteError, setSatelliteError] = useState("");
-  const [satelliteSource, setSatelliteSource] = useState("https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a");
+  const [satelliteSource, setSatelliteSource] = useState("https://earth-search.aws.element84.com/v1/");
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoReview, setPhotoReview] = useState<PhotoReview | null>(null);
@@ -116,9 +118,9 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
         if (!response.ok) throw new Error(data.error || "Satellite imagery could not be loaded.");
         if (controller.signal.aborted) return;
         setScenes(Array.isArray(data.scenes) ? data.scenes : []);
-        if (typeof data.sourceUrl === "string") setSatelliteSource(data.sourceUrl);
+        if (Array.isArray(data.sourceUrls) && typeof data.sourceUrls[0] === "string") setSatelliteSource(data.sourceUrls[0]);
         if (!data.scenes?.length) {
-          setSatelliteError("No previewable Sentinel-2 scene was returned for this point in the last 90 days. This can happen because of cloud cover, acquisition timing or catalogue availability.");
+          setSatelliteError("No previewable Sentinel-2 or Landsat scene was returned for this point in the last 180 days. This can happen because of cloud cover, acquisition timing or catalogue availability.");
         }
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -316,7 +318,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
             <span className="module-icon"><Satellite size={18} /></span>
             <div>
               <strong>Satellite scene archive</strong>
-              <small>Sentinel-2 Level-2A · regional catalogue thumbnails</small>
+              <small>Sentinel-2 + Landsat · regional scene thumbnails</small>
             </div>
           </div>
           <a href={satelliteSource} target="_blank" rel="noreferrer">Catalogue <ExternalLink size={13} /></a>
@@ -326,24 +328,24 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
           <div className="satellite-empty">
             <Satellite size={23} />
             <strong>Choose a farm location to retrieve satellite scenes.</strong>
-            <span>FarmMind searches the Sentinel-2 catalogue around the selected coordinates.</span>
+            <span>FarmMind searches Sentinel-2 and Landsat catalogues around the selected coordinates.</span>
           </div>
         ) : satelliteLoading ? (
           <div className="satellite-empty">
             <LoaderCircle className="spin" size={23} />
             <strong>Searching real satellite acquisitions…</strong>
-            <span>Checking the last 90 days for scenes over {latitude.toFixed(4)}, {longitude.toFixed(4)}.</span>
+            <span>Checking the last 180 days for scenes over {latitude.toFixed(4)}, {longitude.toFixed(4)}.</span>
           </div>
         ) : scenes.length ? (
           <div className="satellite-grid">
             {scenes.map((scene, index) => (
               <article className="satellite-scene" key={scene.id}>
                 <a className="satellite-image-link" href={scene.sceneUrl || scene.previewUrl} target="_blank" rel="noreferrer" aria-label={"Open satellite scene " + scene.id}>
-                  <img src={scene.previewUrl} alt={"Sentinel-2 satellite preview acquired " + formatDate(scene.date)} loading={index < 2 ? "eager" : "lazy"} onError={(event)=>{event.currentTarget.style.display="none";event.currentTarget.parentElement?.setAttribute("data-preview-failed","true");}} />
+                  <img src={scene.previewUrl} alt={scene.platform + " satellite preview acquired " + formatDate(scene.date)} loading={index < 2 ? "eager" : "lazy"} onError={(event)=>{event.currentTarget.style.display="none";event.currentTarget.parentElement?.setAttribute("data-preview-failed","true");}} />
                   <span className="scene-image-fallback">Preview unavailable · open scene metadata</span><span className="scene-image-label">SCENE {String(index + 1).padStart(2, "0")}</span>
                 </a>
                 <div className="scene-meta">
-                  <div><strong>{formatDate(scene.date)}</strong><span>{scene.platform}</span></div>
+                  <div><strong>{formatDate(scene.date)}</strong><span>{scene.platform}{scene.resolutionM ? " · " + scene.resolutionM + " m" : ""}</span></div>
                   <span className="cloud-chip"><Cloud size={12} /> {scene.cloudCover === null ? "Cloud n/a" : Math.round(scene.cloudCover) + "% cloud"}</span>
                 </div>
                 <div className="scene-id">{scene.id}</div>
@@ -360,7 +362,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
 
         <div className="satellite-footnote">
           <ShieldCheck size={14} />
-          <span>Contains modified Copernicus Sentinel data. Acquisition date and cloud cover are catalogue metadata. These thumbnails cover the surrounding satellite tile, not a cropped image of your farm. They are not live and may contain clouds.</span>
+          <span>Contains modified Copernicus Sentinel data and USGS Landsat Collection 2 data. Acquisition date and cloud cover are catalogue metadata. These thumbnails cover the surrounding scene, not a cropped image of your farm. They are not live and may contain clouds.</span>
         </div>
       </section>
 
