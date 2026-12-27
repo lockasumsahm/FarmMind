@@ -5,6 +5,7 @@ const base=process.env.BASE_URL||"http://localhost:3000";
 const post=(url,body)=>fetch(base+url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(55000)});
 const input={latitude:30.19,longitude:71.47,crop:"Wheat",plantingDate:"2026-11-15",areaAcres:2};
 async function main(){
+ const health=await fetch(base+"/api/health");assert.equal(health.status,200);const healthBody=await health.json();assert.equal(healthBody.status,"ok");assert.equal(typeof healthBody.capabilities.distributedRateLimiting,"boolean");
  const invalid=await post("/api/scan",{...input,latitude:91});assert.equal(invalid.status,400);
  assert.equal((await post("/api/scan",{...input,plantingDate:"invalid"})).status,400);
  assert.equal((await fetch(base+"/api/imagery")).status,400);
@@ -36,6 +37,7 @@ async function main(){
  if(scan.sources.find(s=>s.id==="soil").status==="unavailable")assert.ok(Object.values(scan.soil).every(v=>v===null));
  if(scan.sources.find(s=>s.id==="weather").status==="unavailable")assert.equal(scan.weather.temperatureNowC,null);
  else assert.ok(scan.weather.forecast.length<=7);
+ const oversized=await post("/api/scan",{...input,extra:"x".repeat(17*1024)});assert.equal(oversized.status,413);
  const lahore=await post("/api/scan",{...input,latitude:31.52,longitude:74.35});
  assert.equal(lahore.status,200);const lahoreScan=await lahore.json();
  assert.equal(lahoreScan.input.latitude,31.52);assert.ok(Array.isArray(lahoreScan.sources));assert.equal(lahoreScan.sources.length,5);
