@@ -370,7 +370,7 @@ export function estimateCropStage(
     };
   }
 
-  const start = new Date(plantingDate + "T00:00:00");
+  const start = new Date(plantingDate + "T00:00:00Z");
   if (!Number.isFinite(start.getTime())) {
     return {
       stage: null,
@@ -380,7 +380,7 @@ export function estimateCropStage(
     };
   }
 
-  const days = Math.floor((now.getTime() - start.getTime()) / 86_400_000);
+  const days = Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - start.getTime()) / 86_400_000);
   if (days < 0) {
     return {
       stage: null,
@@ -391,14 +391,13 @@ export function estimateCropStage(
   }
 
   const timedStages = profile.stages.filter((stage) => stage.fromDay !== null && stage.toDay !== null);
-  const stage = timedStages.find((item) => days >= (item.fromDay ?? 0) && days <= (item.toDay ?? 0))
-    ?? (days > (timedStages[timedStages.length - 1]?.toDay ?? -1) ? timedStages[timedStages.length - 1] : null);
+  const stage = timedStages.find((item) => days >= (item.fromDay ?? 0) && days <= (item.toDay ?? 0)) ?? null;
 
   return {
     stage: stage ?? null,
     daysAfterPlanting: days,
     status: "estimated",
-    note: "Broad days-after-planting window only. Variety, temperature, establishment method and local management can shift development; confirm the stage in the field."
+    note: stage ? "Broad days-after-planting window only. Variety, temperature, establishment method and local management can shift development; confirm the stage in the field." : "Outside the typical date-based growing window. Confirm the actual stage in the field."
   };
 }
 
