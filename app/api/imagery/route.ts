@@ -1,3 +1,4 @@
+import { rateLimitResponse } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
