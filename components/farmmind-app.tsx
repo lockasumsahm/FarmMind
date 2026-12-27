@@ -175,7 +175,9 @@ function SourceRow({ source }: { source: SourceStatus }) {
       ? <CloudSun size={17} />
       : source.id === "soil"
         ? <Sprout size={17} />
-        : <Sun size={17} />;
+        : source.id === "wapor"
+          ? <Droplets size={17} />
+          : <Sun size={17} />;
 
   return (
     <div className="source-row">
@@ -634,6 +636,7 @@ export default function FarmMindApp() {
                 <Stat label="Soil nitrogen" value={numberText(scan.soil.nitrogen?.value??null,2)} detail={scan.soil.nitrogen?.unit??"Unavailable"} />
                 <Stat label="Soil pH" value={numberText(scan.soil.ph?.value??null,2)} detail={scan.soil.ph?.unit??"Unavailable"} />
                 <Stat label="Solar radiation" value={numberText(scan.solar.averageKwhM2Day,2)} detail="NASA POWER · kWh/m²/day" />
+                <Stat label="WaPOR relative moisture" value={numberText(scan.wapor.relativeSoilMoisturePercent,1,"%")} detail={scan.wapor.date ? "FAO WaPOR · 300 m · dekad " + dateText(scan.wapor.date) : "Unavailable"} />
               </div>
               <p className="score-disclaimer">These are provider-reported observations or model estimates in their original units. FarmMind does not combine them into an unvalidated crop-health, nutrient, drought or yield score.</p>
             </div>
@@ -717,7 +720,7 @@ export default function FarmMindApp() {
               <div className="report-card">
                 <div className="card-heading"><div><span className="eyebrow">05 / DECISION LIMITS</span><h3>What the data cannot prove</h3></div><ShieldCheck size={19} /></div>
                 <ul className="decision-limits">
-                  <li>No pest or disease presence is confirmed by weather or satellite data alone.</li>
+                  <li>Weather and satellite data alone do not confirm pest or disease presence.</li>
                   <li>Mapped SoilGrids values are not a laboratory soil test from this field.</li>
                   <li>Modelled moisture is not a sensor reading or irrigation prescription.</li>
                   <li>NDVI does not identify a crop variety, diagnose a disease or predict yield.</li>
@@ -770,10 +773,10 @@ export default function FarmMindApp() {
             <p>FarmMind does not claim to replace a field visit, soil laboratory or local agronomist. It assembles public datasets into a transparent first read.</p>
           </div>
           <div className="method-steps">
-            <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>MODIS vegetation composites provide a repeatable signal of canopy greenness at 250 m resolution.</p></div></article>
+            <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>Quality-screened MODIS vegetation composites provide a canopy-greenness signal at 250 m resolution.</p></div></article>
             <article><span>02</span><div><CloudSun size={19} /><h3>Contextualise</h3><p>Hourly and daily weather forecasts add temperature, rainfall, VPD and modelled soil moisture context.</p></div></article>
             <article><span>03</span><div><Sprout size={19} /><h3>Characterise</h3><p>SoilGrids provides mapped soil properties when its public service is available. No laboratory result is implied.</p></div></article>
-            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>The field bulletin reports observed values and cautious checks. No composite crop-health or yield score is invented.</p></div></article>
+            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>The field bulletin reports source measurements and cautious checks. WaPOR relative soil moisture is a normalized model estimate, not volumetric soil water. No composite crop-health or yield score is invented.</p></div></article>
           </div>
         </section>
       </main>
