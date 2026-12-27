@@ -6,6 +6,7 @@ const post=(url,body)=>fetch(base+url,{method:"POST",headers:{"Content-Type":"ap
 const input={latitude:30.19,longitude:71.47,crop:"Wheat",plantingDate:"2026-11-15",areaAcres:2};
 async function main(){
  const health=await fetch(base+"/api/health");assert.equal(health.status,200);const healthBody=await health.json();assert.equal(healthBody.status,"ok");assert.equal(typeof healthBody.capabilities.distributedRateLimiting,"boolean");
+ const mandi=await fetch(base+"/api/mandi-prices?crop=wheat&market=lahore");assert.ok([200,404,503].includes(mandi.status));if(mandi.status===503){const mandiBody=await mandi.json();assert.ok(mandiBody.setupUrl);}
  const invalid=await post("/api/scan",{...input,latitude:91});assert.equal(invalid.status,400);
  assert.equal((await post("/api/scan",{...input,plantingDate:"invalid"})).status,400);
  assert.equal((await fetch(base+"/api/imagery")).status,400);
