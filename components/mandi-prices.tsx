@@ -95,7 +95,7 @@ export function MandiPrices({crop,market}:{crop:string;market:string}) {
               </div>
             ))}
           </div>
-          <p className="weather-footnote">Wholesale reference prices reported by provincial market information services through PakDataHub. They are not farm-gate offers, guaranteed sale prices or a forecast. Confirm the current rate with the market committee before trading.</p>
+          <p className="weather-footnote">Source: {rows[0]?.source}. These are wholesale reference prices reported through PakDataHub, not farm-gate offers, guaranteed sale prices or a forecast. Confirm the current rate with the market committee before trading.</p>
           <div className="mandi-links"><a href="https://pakdatahub.com/mandi" target="_blank" rel="noreferrer">View full mandi data <ArrowUpRight size={13}/></a></div>
         </>
       ):null}
