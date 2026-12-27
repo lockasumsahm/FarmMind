@@ -100,6 +100,9 @@ export function CropIntelligence({
     weather,
     soil,
     vegetationTrend,
+    variety,
+    soilTexture,
+    irrigationMethod,
     confirmedStage
   });
   const isPakistan = region.toLowerCase().includes("pakistan");
