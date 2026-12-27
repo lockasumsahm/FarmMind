@@ -25,7 +25,8 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 | --- | --- | --- |
 | Vegetation | NASA ORNL DAAC MODIS MOD13Q1 | 250 m, 16-day NDVI composites over a rolling 96-day window; only pixel-reliability class 0 is retained |
 | Weather | Open-Meteo Forecast API | Current temperature and wind, hourly precipitation/VPD/soil moisture, daily temperature, precipitation and FAO reference evapotranspiration (ET₀) |
-| Soil | ISRIC SoilGrids v2 | Topsoil properties at 0–5 cm, when the service responds |
+| Soil | ISRIC SoilGrids v2 WCS | Topsoil pH, nitrogen, clay, sand and CEC at 0–5 cm, when raster cells are available |
+| Relative root-zone moisture | FAO WaPOR v3 L1-RSM-D | Global 300 m dekadal relative soil-moisture fraction, sampled from the latest Cloud Optimized GeoTIFF with HTTP byte ranges |
 | Agroclimate and solar | NASA POWER Daily API | Daily mean/min/max temperature, precipitation, relative humidity, 2 m wind and all-sky solar radiation; UTC dates and a recent 30-day window |
 
 All external measurements are fetched by the server at scan time. Source status, source links and the latest available observation date are included in each report.
@@ -44,6 +45,8 @@ ISRIC has paused its beta SoilGrids REST service. FarmMind first requests the of
 - [Open-Meteo API documentation](https://open-meteo.com/en/docs)
 - [ISRIC SoilGrids status and documentation](https://www.isric.org/explore/soilgrids)
 - [NASA POWER API documentation](https://power.larc.nasa.gov/docs/services/api/)
+- [FAO WaPOR data and coverage](https://www.fao.org/in-action/remote-sensing-for-water-productivity/wapor-data/en)
+- [FAO WaPOR API catalogue](https://data.apps.fao.org/gismgr/api/v2/catalog/workspaces/WAPOR-3/mapsets/L1-RSM-D/rasters)
 
 ## Data integrity rules
 
@@ -52,9 +55,10 @@ ISRIC has paused its beta SoilGrids REST service. FarmMind first requests the of
 3. Open-Meteo soil moisture and VPD are modelled values, not readings from an installed farm sensor.
 4. SoilGrids values are gridded predictions, not a laboratory sample from the selected field.
 5. Missing provider data remains null. The interface displays an em dash or an unavailable source state.
-6. FarmMind does not generate a composite crop-health, nutrient, drought, disease or yield score from these mixed-resolution datasets. The coverage percentage reports only how many source feeds returned usable data.
-7. Pest presence is not detected by these APIs and is never represented as a measured pest score.
-8. FarmMind does not generate a yield prediction from these inputs.
+6. FAO WaPOR relative soil moisture is a normalized modelled fraction (0–1) between wilting point and field capacity. It is not volumetric soil water content or a field sensor reading.
+7. FarmMind does not generate a composite crop-health, nutrient, drought, disease or yield score from these mixed-resolution datasets. The coverage percentage reports only how many source feeds returned usable data.
+8. Pest presence is not detected by these APIs and is never represented as a measured pest score.
+9. FarmMind does not generate a yield prediction from these inputs.
 
 ## Interpretation policy
 
@@ -86,7 +90,7 @@ The browser location button calls the device geolocation API only after the user
 
 The field book can save up to 12 farm locations in the current browser's local storage. It is local to that browser and device; there is no account sync or cloud backup. Crop checklists and up to 50 field journal entries per field-and-crop combination are also saved locally; clearing browser data removes them. The generated field report can be printed or saved as PDF using the browser print dialog.
 
-The satellite gallery searches public STAC catalogues for real Sentinel-2 L2A acquisitions around the selected point. Scene dates and cloud-cover values come from catalogue metadata. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
+The satellite gallery searches public STAC catalogues for real Sentinel-2 L2A and Landsat Collection 2 Level-2 acquisitions around the selected point. Scene dates, platform and cloud-cover values come from catalogue metadata. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
 
 The seven-day weather outlook also includes FAO-56 reference evapotranspiration (ET₀). This is a reference value for well-watered grass, not a crop-specific irrigation prescription or a direct measurement of field water use.
 
@@ -94,7 +98,7 @@ The crop photo reviewer accepts JPEG, PNG and WebP images up to 4 MB. It is opti
 
 ## API credentials and free access
 
-NASA MODIS ORNL, NASA POWER and the public Earth Search catalogue use endpoints without developer keys. Open-Meteo forecast/geocoding uses its free non-commercial service, subject to provider terms and quotas. SoilGrids uses public WCS and REST services. Map tiles are subject to OpenStreetMap's usage policy. Do not assume these services offer guaranteed availability or unrestricted commercial use.
+NASA MODIS ORNL, NASA POWER, FAO WaPOR and the public Earth Search catalogue use endpoints without developer keys. Open-Meteo forecast/geocoding uses its free non-commercial service, subject to provider terms and quotas. SoilGrids uses public WCS and REST services. Map tiles are subject to OpenStreetMap's usage policy. Do not assume these services offer guaranteed availability or unrestricted commercial use.
 
 The main scan and field bulletin do not require or send requests to an AI provider. Photo preview and crop guides work without a key; optional AI-assisted photo review requires a separately configured OPENAI_API_KEY and may incur charges. Never put secrets in source code or public environment variables. No paid service is automatically enabled.
 
