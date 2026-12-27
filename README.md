@@ -178,3 +178,20 @@ The `/api/health` route reports configuration only; it does not probe satellite,
 
 
 The public site also includes a short farmer guide in English and Urdu at `/guide`, explaining how to read data labels and verify results in the field.
+
+
+## Multi-page application
+
+- `/`: The FarmMind homepage
+- `/scan`: Select your field and collect real public data
+- `/report`: Weather, vegetation, soil and source evidence
+- `/satellite`: Browse dated Sentinel-2 and Landsat scenes
+- `/crop-doctor`: Photo review and guided crop inspection
+- `/crops`: Explore nine crop profiles
+- `/crop-plan`: Growth stages, tailored guidance and field journal
+- `/water`: Reference ET and crop water scenarios
+- `/markets`: Look up reported wholesale prices
+- `/workspace`: Saved fields, records and cloud backups
+- `/research`: Data sources, methodology and limitations
+
+Navigation uses actual Next.js routes and a shared in-memory field context. The active field and latest scan survive client-side navigation; a full reload clears unsaved scan state. Saved fields, boundaries and journals continue to use their existing local storage, and cloud backups remain explicit. Production authentication redirects should allow `/workspace`.

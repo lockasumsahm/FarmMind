@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import {
   Activity,
@@ -206,7 +208,21 @@ function SourceRow({ source }: { source: SourceStatus }) {
   );
 }
 
-export default function FarmMindApp() {
+const navigation = [["/","Overview","The FarmMind homepage"],["/scan","Field scan","Select your field and collect real public data"],["/report","Field report","Weather, vegetation, soil and source evidence"],["/satellite","Satellite imagery","Browse dated Sentinel-2 and Landsat scenes"],["/crop-doctor","Crop doctor","Photo review and guided crop inspection"],["/crops","Crop library","Explore nine crop profiles"],["/crop-plan","Crop plan","Growth stages, tailored guidance and field journal"],["/water","Water planner","Reference ET and crop water scenarios"],["/markets","Market prices","Look up reported wholesale prices"],["/workspace","My workspace","Saved fields, records and cloud backups"],["/research","Research","Data sources, methodology and limitations"]] as const;
+type View = typeof navigation[number][0];
+const ViewContext = createContext<Record<View, ReactNode> | null>(null);
+export function FarmMindView({view}:{view:View}) { const views=useContext(ViewContext); if(!views) throw Error("FarmMind workspace unavailable"); return <>{views[view]}</>; }
+
+function PageIntro({title,description,kicker="FARMMIND / WORKSPACE"}:{title:string;description:string;kicker?:string}){return <div className="platform-intro"><span className="eyebrow">{kicker}</span><h1>{title}</h1><p>{description}</p></div>}
+function EmptyReport(){return <div className="platform-empty"><Satellite size={28}/><h2>No field report yet.</h2><p>Select a field and run a scan first. No example measurements are substituted.</p><Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16}/></Link></div>}
+function MarketWorkspace({initialCrop}:{initialCrop:string}){const [commodity,setCommodity]=useState(initialCrop);const [market,setMarket]=useState("");const [request,setRequest]=useState<{crop:string;market:string}|null>(null);return <div className="platform-content"><form className="market-search-panel" onSubmit={e=>{e.preventDefault();const slug=market.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(commodity&&slug)setRequest({crop:commodity,market:slug});}}><label>Crop<select value={commodity} required onChange={e=>setCommodity(e.target.value)}><option value="">Select crop</option>{cropOptions.filter(c=>c!=="Other").map(c=><option key={c}>{c}</option>)}</select></label><label>Market or city<input value={market} onChange={e=>setMarket(e.target.value)} required maxLength={60} placeholder="e.g. Lahore"/></label><button className="primary-link" type="submit">Find reported prices <ArrowRight size={15}/></button></form>{request?<MandiPrices crop={request.crop} market={request.market}/>:<div className="platform-empty"><Database size={24}/><h2>Choose a commodity and market.</h2><p>Reported prices appear only when a connected source returns them.</p></div>}<FarmResources/></div>}
+
+export default function FarmMindApp({children}:{children:ReactNode}) {
+  const router=useRouter();
+  const pathname=usePathname();
+  const currentPath=useRef(pathname); currentPath.current=pathname;
+  useEffect(()=>setMobileNavOpen(false),[pathname]);
+  useEffect(()=>{if(pathname!=="/")return;const legacy:Record<string,string>={"#scan":"/scan","#scan-report":"/report","#field-evidence":"/satellite","#crop-library":"/crops","#workspace":"/workspace","#method":"/research","#sources":"/research","#farm-resources":"/research"};const target=legacy[window.location.hash];if(target)router.replace(target);},[pathname,router]);
   const [placeQuery, setPlaceQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [selectedPlace, setSelectedPlace] = useState("");
@@ -355,7 +371,7 @@ export default function FarmMindApp() {
       if (currentSignature.current !== requestedSignature) return;
       completedSignature.current = requestedSignature;
       setScan(data as FarmScan);
-      window.setTimeout(() => document.getElementById("scan-report")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+      if(currentPath.current==="/scan") router.push("/report");
     } catch (err) {
       if (currentSignature.current === requestedSignature) setError(err instanceof Error ? err.message : "The scan could not be completed.");
     } finally {
@@ -363,37 +379,43 @@ export default function FarmMindApp() {
     }
   }
 
-  return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to main content</a>
-      <header className="site-header">
-        <a className="brand" href="#main-content" aria-label="FarmMind home">
-          <span className="brand-mark"><Leaf size={19} strokeWidth={1.8} /></span>
-          <span className="brand-name">farm<span>mind</span></span>
-          <span className="brand-edition">FIELD INTELLIGENCE</span>
-        </a>
-        <nav id="primary-navigation" className={"header-nav" + (mobileNavOpen ? " is-open" : "")} aria-label="Primary navigation">
-          <a href="#field-evidence" onClick={() => setMobileNavOpen(false)}>Field evidence</a>
-          <a href="#crop-library" onClick={() => setMobileNavOpen(false)}>Crop library</a>
-          <a href="#workspace" onClick={() => setMobileNavOpen(false)}>My workspace</a>
-          <a href="#method" onClick={() => setMobileNavOpen(false)}>Methodology</a>
-          <a href={visibleScan ? "#sources" : "#method"} onClick={() => setMobileNavOpen(false)}>Data sources</a>
-          <a href="/guide" onClick={() => setMobileNavOpen(false)}>Farmer guide</a>
-          <span className="live-indicator"><span /> OPEN DATA SOURCES</span>
-        </nav>
-        <button type="button" className="mobile-nav-toggle" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={() => setMobileNavOpen(open => !open)}>
-          {mobileNavOpen ? <X size={19} /> : <Menu size={19} />}
-        </button>
-      </header>
 
-      <main id="main-content">
-        <section className="hero-section">
+  const fieldTools = (view:"fieldbook"|"satellite"|"photo") => (<FarmCompanion view={view}
+            latitude={coordinatesValid ? latitudeNumber : null}
+            longitude={coordinatesValid ? longitudeNumber : null}
+            crop={crop}
+            placeLabel={selectedPlace}
+            variety={variety}
+            soilTexture={soilTexture}
+            irrigationMethod={irrigationMethod}
+            plantingDate={plantingDate}
+            areaAcres={areaAcres}
+            onSelectField={(field) => {
+              setLatitude(field.latitude.toFixed(6));
+              setLongitude(field.longitude.toFixed(6));
+              setBoundary([]);
+              setCrop(field.crop);
+              setVariety(field.variety ?? "");
+              setSoilTexture(field.soilTexture ?? "");
+              setIrrigationMethod(field.irrigationMethod ?? "");
+              setPlantingDate(field.plantingDate ?? "");
+              setAreaAcres(field.areaAcres === null || field.areaAcres === undefined ? "" : String(field.areaAcres));
+              setSelectedPlace(field.name);
+              setPlaceQuery(field.name);
+              setScan(null);
+              setError("");
+              router.push("/scan");
+            }}
+          />);
+  const fieldContext = (<div className="field-context"><div><span className="eyebrow">SELECTED FIELD</span><strong>{coordinatesValid ? (selectedPlace || latitudeNumber?.toFixed(4)+", "+longitudeNumber?.toFixed(4)) : "No field selected"}</strong><small>{crop || "No crop selected"}{visibleScan ? " · scan available" : ""}</small></div><Link href="/scan" className="secondary-button">{coordinatesValid?"Change field":"Select a field"} <ArrowRight size={14}/></Link></div>);
+  const views:Record<View,ReactNode>={
+    "/": <>{/* Public landing page */}        <section className="hero-section">
           <div className="hero-copy">
             <div className="eyebrow hero-eyebrow"><span>01</span> FIELD NOTES · EARTH OBSERVATION</div>
             <h1>Read the field.<br /><em>Know what changed.</em></h1>
             <p className="hero-intro">A field scan built from satellite vegetation, forecast weather, modelled soil moisture and public soil data. Every value is traceable. Missing data stays missing.</p>
             <div className="hero-actions">
-              <a href="#scan" className="primary-link">Start a field scan <ArrowRight size={16} /></a>
+              <Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16} /></Link>
               <span className="hero-note"><ShieldCheck size={15} /> No synthetic readings</span>
             </div>
           </div>
@@ -417,7 +439,8 @@ export default function FarmMindApp() {
           <div><Globe2 size={16} /><span>Coordinate-based analysis</span></div>
         </section>
 
-        <section className="workspace-section" id="scan">
+<section className="platform-home-tools"><div className="platform-intro"><span className="eyebrow">EXPLORE THE PLATFORM</span><h2>Your farm, one connected workspace.</h2><p>Choose a tool. Each page has its own purpose, and real field readings remain linked to their sources.</p></div><div className="platform-tool-grid">{navigation.slice(1).map(([href,title,description],index)=><Link className="platform-tool-card" href={href} key={href}><span className="eyebrow">{String(index+1).padStart(2,"0")} / FARM TOOL</span><h3>{title}</h3><p>{description}</p><ArrowRight size={19}/></Link>)}</div></section></>,
+    "/scan": <><PageIntro title="Locate your field." description="Choose a location, draw an optional field boundary and enter your crop details."/>        <section className="workspace-section" id="scan">
           <div className="section-heading">
             <div>
               <div className="eyebrow"><span>02</span> THE FIELD</div>
@@ -568,32 +591,7 @@ export default function FarmMindApp() {
             </div>
           </div>
           {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} onChange={setBoundary} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
-          <FarmCompanion
-            latitude={coordinatesValid ? latitudeNumber : null}
-            longitude={coordinatesValid ? longitudeNumber : null}
-            crop={crop}
-            placeLabel={selectedPlace}
-            variety={variety}
-            soilTexture={soilTexture}
-            irrigationMethod={irrigationMethod}
-            plantingDate={plantingDate}
-            areaAcres={areaAcres}
-            onSelectField={(field) => {
-              setLatitude(field.latitude.toFixed(6));
-              setLongitude(field.longitude.toFixed(6));
-              setBoundary([]);
-              setCrop(field.crop);
-              setVariety(field.variety ?? "");
-              setSoilTexture(field.soilTexture ?? "");
-              setIrrigationMethod(field.irrigationMethod ?? "");
-              setPlantingDate(field.plantingDate ?? "");
-              setAreaAcres(field.areaAcres === null || field.areaAcres === undefined ? "" : String(field.areaAcres));
-              setSelectedPlace(field.name);
-              setPlaceQuery(field.name);
-              setScan(null);
-              setError("");
-            }}
-          />
+          {fieldTools("fieldbook")}
           {error ? <div className="error-banner"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span></div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}
         </section>
 
@@ -604,7 +602,8 @@ export default function FarmMindApp() {
           </section>
         ) : null}
 
-        {visibleScan && scan ? (
+</>,
+    "/report": <><PageIntro title="Field intelligence report." description="Source-linked observations and forecast context for your latest scan."/>{fieldContext}{        visibleScan && scan ? (
           <section className="report-section" id="scan-report">
             <div className="report-topline">
               <div><div className="eyebrow"><span>04</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
@@ -629,26 +628,7 @@ export default function FarmMindApp() {
               </div>
             </div>
 
-            <CropIntelligence
-              crop={scan.input.crop}
-              fieldKey={scan.input.latitude.toFixed(6) + "," + scan.input.longitude.toFixed(6)}
-              plantingDate={scan.input.plantingDate}
-              variety={scan.input.variety}
-              soilTexture={scan.input.soilTexture}
-              irrigationMethod={scan.input.irrigationMethod}
-              region={selectedPlace}
-              weather={{
-                temperatureMaxNext7dC: scan.weather.temperatureMaxNext7dC,
-                rainNext7dMm: scan.weather.rainNext7dMm,
-                referenceEt0Next7dMm: scan.weather.referenceEt0Next7dMm,
-                soilRoot: scan.weather.soilRoot
-              }}
-              soil={scan.soil}
-              vegetationTrend={scan.vegetation.trend}
-            />
-
-            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} waporFraction={scan.wapor.relativeSoilMoistureFraction} waporDate={scan.wapor.date} />
-            {selectedPlace.toLowerCase().includes("pakistan") ? <MandiPrices crop={scan.input.crop} market={selectedPlace.split(",")[0].trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")} /> : null}
+            <div className="report-crosslinks"><Link href="/crop-plan">Crop plan & journal <ArrowRight size={15}/></Link><Link href="/water">Water planner <ArrowRight size={15}/></Link><Link href="/satellite">Satellite archive <ArrowRight size={15}/></Link><Link href="/workspace">Save report to workspace <ArrowRight size={15}/></Link></div>
             <div className="score-section">
               <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Measurements, not invented scores.</h3></div><span className="method-note">Original units · source-linked</span></div>
               <div className="score-grid signal-summary-grid">
@@ -771,25 +751,39 @@ export default function FarmMindApp() {
             <div className="report-actions">
               <div className="report-action-buttons">
                 <button type="button" className="secondary-button" onClick={() => window.print()}>Print / save PDF <ExternalLink size={14} /></button>
-                <button type="button" className="secondary-button" onClick={() => { setScan(null); document.getElementById("scan")?.scrollIntoView({ behavior: "smooth" }); }}>New scan <ArrowRight size={15} /></button>
+                <button type="button" className="secondary-button" onClick={() => { setScan(null); router.push("/scan"); }}>New scan <ArrowRight size={15} /></button>
               </div>
               <span>Report generated {localTimestamp(scan.generatedAt)}</span>
             </div>
           </section>
-        ) : null}
+         ) : <EmptyReport />}</>,
+    "/satellite": <><PageIntro title="See your field from space." description="Explore real regional scene previews and acquisition dates."/>{fieldContext}<div className="platform-content">{fieldTools("satellite")}</div></>,
+    "/crop-doctor": <><PageIntro title="Inspect your crop." description="Use visual observations and guided field checks. Photo review is optional and not a confirmed diagnosis."/><div className="platform-content"><label className="tool-crop-select">Crop for inspection<select value={crop} onChange={e=>{setCrop(e.target.value);setScan(null);}}><option value="">Select crop</option>{cropOptions.map(c=><option key={c}>{c}</option>)}</select></label>{fieldTools("photo")}</div></>,
+    "/crops": <><PageIntro title="Crop knowledge library" description="Browse crop profiles, typical growth stages and seasonal context."/><CropLibrary onChooseCrop={nextCrop=>{setCrop(nextCrop);setVariety("");setScan(null);router.push("/scan");}}/></>,
+    "/crop-plan": <><PageIntro title="Your crop plan." description="Growth-stage information, personal field context and your inspection journal."/>{fieldContext}<div className="platform-content">{visibleScan&&scan ? <>            <CropIntelligence
+              crop={scan.input.crop}
+              fieldKey={scan.input.latitude.toFixed(6) + "," + scan.input.longitude.toFixed(6)}
+              plantingDate={scan.input.plantingDate}
+              variety={scan.input.variety}
+              soilTexture={scan.input.soilTexture}
+              irrigationMethod={scan.input.irrigationMethod}
+              region={selectedPlace}
+              weather={{
+                temperatureMaxNext7dC: scan.weather.temperatureMaxNext7dC,
+                rainNext7dMm: scan.weather.rainNext7dMm,
+                referenceEt0Next7dMm: scan.weather.referenceEt0Next7dMm,
+                soilRoot: scan.weather.soilRoot
+              }}
+              soil={scan.soil}
+              vegetationTrend={scan.vegetation.trend}
+            />
 
-        <CropLibrary
-          onChooseCrop={(nextCrop) => {
-            setCrop(nextCrop);
-            setVariety("");
-            setScan(null);
-            document.getElementById("scan")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-        />
-
-        <CloudWorkspace scan={visibleScan} />
-        <FarmResources />
-        <section className="method-section" id="method">
+</> : <EmptyReport/>}</div></>,
+    "/water": <><PageIntro title="Plan crop water." description="Use reference evapotranspiration and your own crop coefficient to explore a water scenario, not a prescription."/>{fieldContext}<div className="platform-content">{visibleScan&&scan ? <>            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} waporFraction={scan.wapor.relativeSoilMoistureFraction} waporDate={scan.wapor.date} />
+</> : <EmptyReport/>}</div></>,
+    "/markets": <><PageIntro title="Market intelligence." description="Explore reported wholesale rates and official Pakistani market information."/><MarketWorkspace initialCrop={crop}/></>,
+    "/workspace": <><PageIntro title="Your farm workspace." description="Manage saved fields and portable backups. Cloud archive is optional."/>{fieldContext}<div className="platform-content">{fieldTools("fieldbook")}</div><CloudWorkspace scan={visibleScan}/></>,
+    "/research": <><PageIntro title="Research & methodology." description="Understand where the data comes from, its resolution, and the limits of field screening."/>        <section className="method-section" id="method">
           <div className="method-heading">
             <div className="eyebrow"><span>09</span> THE METHOD</div>
             <h2>Evidence in.<br /><em>Interpretation out.</em></h2>
@@ -802,14 +796,19 @@ export default function FarmMindApp() {
             <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>The field bulletin reports source measurements and cautious checks. WaPOR relative soil moisture is a normalized model estimate, not volumetric soil water. No composite crop-health or yield score is invented.</p></div></article>
           </div>
         </section>
-      </main>
-
-      <footer className="site-footer">
-        <div className="footer-brand"><span className="brand-mark"><Leaf size={18} /></span><span className="brand-name">farm<span>mind</span></span></div>
-        <p>Field intelligence, grounded in public data.</p>
-        <div className="footer-links"><a href="#method">Methodology</a><a href="#method">Data sources</a><a href="/guide">Farmer guide</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/lockasumsahm/FarmMind/issues" target="_blank" rel="noreferrer">Feedback <ExternalLink size={12} /></a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12} /></a></div>
-        <div className="footer-bottom"><span>© {new Date().getFullYear()} FarmMind</span><span>Built for transparent agricultural decision support</span></div>
-      </footer>
-    </div>
-  );
+<FarmResources/><div className="platform-content"><div className="platform-empty"><h2>Read the farmer guide.</h2><p>Practical onboarding in English and Urdu.</p><Link href="/guide" className="primary-link">Open guide <ArrowRight size={16}/></Link></div></div></>
+  };
+  return <ViewContext.Provider value={views}><div className="app-shell platform-shell">
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <header className="site-header platform-header">
+      <Link href="/" className="brand" aria-label="FarmMind home"><span className="brand-mark"><Leaf size={19} strokeWidth={1.8}/></span><span className="brand-name">farm<span>mind</span></span><span className="brand-edition">FIELD INTELLIGENCE</span></Link>
+      <nav id="primary-navigation" aria-label="Primary navigation" className={"header-nav platform-nav"+(mobileNavOpen?" is-open":"")}>
+        {navigation.map(([href,title])=><Link key={href} href={href} aria-current={pathname===href?"page":undefined} onClick={()=>setMobileNavOpen(false)}>{title}</Link>)}
+        <Link href="/guide" onClick={()=>setMobileNavOpen(false)}>Farmer guide</Link>
+      </nav>
+      <button type="button" className="mobile-nav-toggle" aria-label={mobileNavOpen?"Close navigation":"Open navigation"} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={()=>setMobileNavOpen(open=>!open)}>{mobileNavOpen?<X size={19}/>:<Menu size={19}/>}</button>
+    </header>
+    <main id="main-content" className="platform-main">{children}</main>
+    <footer className="site-footer"><div className="footer-brand"><span className="brand-mark"><Leaf size={18}/></span><span className="brand-name">farm<span>mind</span></span></div><p>Field intelligence, grounded in public data.</p><div className="footer-links"><Link href="/research">Methodology</Link><Link href="/guide">Farmer guide</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href="https://github.com/lockasumsahm/FarmMind/issues" target="_blank" rel="noreferrer">Feedback <ExternalLink size={12}/></a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12}/></a></div><div className="footer-bottom"><span>© {new Date().getFullYear()} FarmMind</span><span>Built for transparent agricultural decision support</span></div></footer>
+  </div></ViewContext.Provider>;
 }

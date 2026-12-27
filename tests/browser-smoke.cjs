@@ -56,13 +56,16 @@ async function main(){
  const catalogue=await imagery.json();if(imagery.ok){assert.ok(Array.isArray(catalogue.scenes));for(const s of catalogue.scenes){assert.ok(s.id&&Date.parse(s.date)&&s.previewUrl.startsWith("https://"));}console.log("LIVE SATELLITE CATALOGUE",catalogue.scenes.length,"scenes");}else{assert.ok([502,504].includes(imagery.status));console.log("UPSTREAM SATELLITE UNAVAILABLE",imagery.status);}
  const browser=await chromium.launch({headless:true});const ctx=await browser.newContext({geolocation:{latitude:30.19,longitude:71.47},permissions:["geolocation"],acceptDownloads:true,viewport:{width:390,height:844}});
  const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ async function navigate(path,label){await page.getByRole("button",{name:"Open navigation"}).click();await page.locator("#primary-navigation").getByRole("link",{name:label,exact:true}).click();await page.waitForURL("**"+path);}
+ for(const path of ["/","/scan","/report","/satellite","/crop-doctor","/crops","/crop-plan","/water","/markets","/workspace","/research"]){const res=await fetch(base+path);assert.equal(res.status,200,path);}
+
  // Block nonessential external presentation assets, not the live server data integrations.
  await page.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===new URL(base).origin?route.continue():route.abort();});
  try{
  const mainResponse=await page.goto(base,{waitUntil:"domcontentloaded"});assert.match(mainResponse.headers()["content-security-policy"]||"",/default-src/);assert.ok(mainResponse.headers()["strict-transport-security"]);
   const guideResponse=await fetch(base+"/guide");assert.equal(guideResponse.status,200);const privacyResponse=await fetch(base+"/privacy");assert.equal(privacyResponse.status,200);const termsResponse=await fetch(base+"/terms");assert.equal(termsResponse.status,200);const robotsResponse=await fetch(base+"/robots.txt");assert.equal(robotsResponse.status,200);const sitemapResponse=await fetch(base+"/sitemap.xml");assert.equal(sitemapResponse.status,200);const socialCard=await fetch(base+"/opengraph-image");assert.equal(socialCard.status,200);assert.match(socialCard.headers.get("content-type")||"",/image\/png/);
-  await page.getByRole("button",{name:"Open navigation"}).click();assert.equal(await page.locator("#primary-navigation").isVisible(),true);await page.locator("#primary-navigation").getByRole("link",{name:"Crop library"}).click();assert.equal(new URL(page.url()).hash,"#crop-library");assert.equal(await page.getByRole("button",{name:"Open navigation"}).getAttribute("aria-expanded"),"false");
-  await page.goto(base,{waitUntil:"domcontentloaded"});await page.locator("#crop-select").waitFor();
+  await page.getByRole("button",{name:"Open navigation"}).click();assert.equal(await page.locator("#primary-navigation").isVisible(),true);await page.locator("#primary-navigation").getByRole("link",{name:"Crop library"}).click();await page.waitForURL("**/crops");assert.equal(await page.getByRole("button",{name:"Open navigation"}).getAttribute("aria-expanded"),"false");
+  await page.goto(base+"/scan",{waitUntil:"domcontentloaded"});await page.locator("#crop-select").waitFor();
  await page.getByRole("button",{name:"Use my current location"}).click();
  await page.getByPlaceholder("30.19").waitFor();
  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('input[placeholder="30.19"]').value)-30.19)<0.000001);
@@ -83,19 +86,28 @@ async function main(){
  // Reuse actual scan response to isolate UI workflow from a second upstream call.
  await page.route("**/api/scan",async route=>{const body=route.request().postDataJSON();await route.fulfill({json:{...scan,input:{...scan.input,...body}}});});
  await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor({timeout:15000});
+ await page.getByRole("link",{name:"Crop plan & journal"}).click();await page.waitForURL("**/crop-plan");
  await page.getByRole("tab",{name:"Growth stages"}).click();assert.ok(await page.locator(".crop-stage-detail").count()>0);
  await page.getByRole("tab",{name:"Field journal"}).click();
  await page.locator(".crop-journal-task-list input").first().check();
  await page.locator(".crop-journal-entry textarea").fill("Automated test observation");await page.getByRole("button",{name:"Save field observation"}).click();
  await page.getByText("Automated test observation",{exact:true}).waitFor();
+ await navigate("/water","Water planner");
  await page.getByLabel("Crop coefficient (Kc)").fill("1.1");
  await page.getByLabel("Effective rainfall (mm, optional)").fill("0");
+ await navigate("/report","Field report");
  await page.evaluate(()=>{window.print=()=>{window.__printed=true;};});
  await page.getByRole("button",{name:"Print / save PDF"}).click();assert.equal(await page.evaluate(()=>window.__printed),true);
+ await navigate("/scan","Field scan");
  await page.locator("#crop-select").selectOption("Rice");await page.locator("#scan-report").waitFor({state:"detached"});
- await page.getByRole("button",{name:"Open field"}).click();await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor();await page.getByRole("tab",{name:"Field journal"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Open field"}).click();await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor();await navigate("/crop-plan","Crop plan");await page.getByRole("tab",{name:"Field journal"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Delete field note"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor({state:"detached"});
- await page.getByLabel("Search crop library").fill("mango");await page.getByRole("button",{name:"Use Mango in field scanner"}).click();assert.equal(await page.locator("#crop-select").inputValue(),"Mango");
+ await navigate("/crops","Crop library");
+ await page.getByLabel("Search crop library").fill("mango");await page.getByRole("button",{name:"Use Mango in field scanner"}).click();await page.waitForURL("**/scan");assert.equal(await page.locator("#crop-select").inputValue(),"Mango");
+ await navigate("/satellite","Satellite imagery");await page.locator(".satellite-module").waitFor();assert.equal(await page.locator(".photo-module").count(),0);
+ await navigate("/crop-doctor","Crop doctor");await page.locator(".photo-module").waitFor();assert.equal(await page.locator(".satellite-module").count(),0);
+ // Existing photo workflow continues below.
+ //await page.getByRole("button",{name:"Use Mango in field scanner"}).click();assert.equal(await page.locator("#crop-select").inputValue(),"Mango");
  await page.locator('.photo-module input[type="file"]').setInputFiles({name:"test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=","base64")});
  await page.getByAltText("Selected crop photograph preview").waitFor();
  await page.getByRole("button",{name:"Review crop photograph"}).click();await page.locator(".photo-error").waitFor();assert.match(await page.locator(".photo-error").innerText(),/not configured/);await page.getByRole("heading",{name:"Wheat visual checklist"}).count();await page.getByLabel("Guided crop inspection",{exact:true}).waitFor();

@@ -15,7 +15,7 @@ async function main(){
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
-  await page.goto(base+"/#workspace",{waitUntil:"domcontentloaded"});
+  await page.goto(base+"/workspace",{waitUntil:"domcontentloaded"});
   const section=page.locator("#workspace");
   await section.getByRole("heading",{name:"Sign in to FarmMind"}).waitFor({timeout:20000});
   await section.getByRole("button",{name:"Create an account"}).click();

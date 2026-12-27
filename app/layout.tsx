@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   applicationName: "FarmMind",
   category: "agriculture",
   icons: { icon: "/favicon.svg" },
-  ...(siteUrl ? { metadataBase: siteUrl, alternates: { canonical: "/" } } : {}),
+  ...(siteUrl ? { metadataBase: siteUrl } : {}),
   keywords: ["agriculture", "Pakistan farmers", "crop monitoring", "satellite vegetation", "field planning", "soil data", "weather"],
   openGraph: {
     title,

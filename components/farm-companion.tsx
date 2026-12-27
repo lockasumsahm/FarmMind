@@ -54,6 +54,7 @@ type SavedField = {
 };
 
 type Props = {
+  view?: "fieldbook" | "satellite" | "photo" | "all";
   latitude: number | null;
   longitude: number | null;
   crop: string;
@@ -78,7 +79,7 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
-export default function FarmCompanion({ latitude, longitude, crop, placeLabel, variety, soilTexture, irrigationMethod, plantingDate, areaAcres, onSelectField }: Props) {
+export default function FarmCompanion({ view = "all", latitude, longitude, crop, placeLabel, variety, soilTexture, irrigationMethod, plantingDate, areaAcres, onSelectField }: Props) {
   const [scenes, setScenes] = useState<SatelliteScene[]>([]);
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteError, setSatelliteError] = useState("");
@@ -96,7 +97,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
   const [fieldbookError, setFieldbookError] = useState("");
 
   useEffect(() => {
-    if (latitude === null || longitude === null) {
+    if ((view !== "satellite" && view !== "all") || latitude === null || longitude === null) {
       setScenes([]);
       setSatelliteError("");
       setSatelliteLoading(false);
@@ -140,7 +141,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [latitude, longitude]);
+  }, [latitude, longitude, view]);
 
   useEffect(() => {
     try {
@@ -288,16 +289,16 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
 
   return (
     <section className="farm-companion" id="field-evidence">
-      <div className="companion-heading">
+      {view === "all" ? <div className="companion-heading">
         <div>
           <div className="eyebrow"><span>03</span> FIELD EVIDENCE</div>
           <h2>See the land. Inspect the crop.</h2>
           <p>Satellite scenes are real observations with acquisition dates. Crop photographs are reviewed only when you choose to submit them.</p>
         </div>
         <div className="companion-index">COPERNICUS / SENTINEL-2</div>
-      </div>
+      </div> : null}
 
-      <section className="fieldbook-module">
+      {view === "all" || view === "fieldbook" ? <section className="fieldbook-module">
         <div className="fieldbook-head">
           <div>
             <div className="eyebrow">YOUR FIELD BOOK</div>
@@ -334,9 +335,9 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
           <div className="fieldbook-empty">No saved fields yet. Choose a location, then save it here.</div>
         )}
         <div className="fieldbook-privacy"><ShieldCheck size={13} /> Saved on this browser by default. Use My workspace to back up your records or export them.</div>
-      </section>
+      </section> : null}
 
-      <section className="satellite-module">
+      {view === "all" || view === "satellite" ? <section className="satellite-module">
         <div className="module-heading">
           <div className="module-title">
             <span className="module-icon"><Satellite size={18} /></span>
@@ -388,9 +389,9 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
           <ShieldCheck size={14} />
           <span>Contains modified Copernicus Sentinel data and USGS Landsat Collection 2 data. Acquisition date and cloud cover are catalogue metadata. These thumbnails cover the surrounding scene, not a cropped image of your farm. They are not live and may contain clouds.</span>
         </div>
-      </section>
+      </section> : null}
 
-      <section className="photo-module">
+      {view === "all" || view === "photo" ? <><section className="photo-module">
         <div className="photo-intro">
           <div className="eyebrow">ON-THE-GROUND EVIDENCE</div>
           <h3>Bring a crop photo into the field report.</h3>
@@ -453,7 +454,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
           <p className="photo-limitations">{photoReview.limitations}</p>
           <div className="photo-result-foot"><CheckCircle2 size={14} /> Processed for this request · not saved to a FarmMind account</div>
         </section>
-      ) : null}
+      ) : null}</> : null}
     </section>
   );
 }
