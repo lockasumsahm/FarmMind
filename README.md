@@ -38,7 +38,7 @@ FarmMind also searches the public Earth Search STAC catalogue for Sentinel-2 L2A
 
 ### Important source availability note
 
-The SoilGrids REST API can be unavailable during maintenance or service interruptions. FarmMind attempts the documented endpoint, but reports the source as unavailable when it does not respond. Soil chemistry values and nutrition scores are never substituted with sample data.
+ISRIC has paused its beta SoilGrids REST service. FarmMind first requests the official Web Coverage Service (WCS) topsoil raster layers, verifies the returned geographic coverage and samples the selected coordinate, converting the published scaled values to conventional units. The REST endpoint is a fallback. If both fail, soil values remain unavailable. See the [WCS documentation](https://docs.isric.org/globaldata/soilgrids/wcs.html) and [conversion factors](https://docs.isric.org/globaldata/soilgrids/SoilGrids_faqs_01.html).
 
 - [NASA ORNL MODIS subsetting service](https://modis.ornl.gov/)
 - [Open-Meteo API documentation](https://open-meteo.com/en/docs)
@@ -98,13 +98,11 @@ The seven-day weather outlook also includes FAO-56 reference evapotranspiration 
 
 The crop photo reviewer accepts JPEG, PNG and WebP images up to 4 MB. It is optional and requires a server-side OpenAI key. Images are sent to the configured AI provider only when the user submits a review. FarmMind does not persist the uploaded image. The response is an AI-assisted visual observation, not a confirmed diagnosis or treatment prescription. Users should verify observations in the field and seek local agronomic advice for consequential decisions.
 
-## Optional AI synthesis
+## API credentials and free access
 
-The live-data scan and deterministic bulletin do not use an AI key. The optional photo reviewer requires a configured key; it does not receive field coordinates.
+NASA MODIS ORNL, NASA POWER and Earth Search use public endpoints without developer keys. Open-Meteo forecast/geocoding uses its free non-commercial service, subject to provider terms and quotas. SoilGrids uses public WCS and REST services. Map tiles are subject to OpenStreetMap's usage policy. Do not assume these services offer guaranteed availability or unrestricted commercial use.
 
-To enable AI-assisted wording and photo review, set a server-side **OPENAI_API_KEY**. You can set **OPENAI_VISION_MODEL** separately for image review. The AI is asked to rewrite the returned evidence into cautious language. It does not calculate the scores, supply missing values or make a yield estimate. If the key is missing, the provider is unavailable or the response fails validation, the deterministic bulletin is retained.
-
-Never put a secret in a client-side variable, source file, commit, or public repository.
+The main scan and field bulletin do not require or send requests to an AI provider. Photo preview and crop guides work without a key; optional AI-assisted photo review requires a separately configured OPENAI_API_KEY and may incur charges. Never put secrets in source code or public environment variables. No paid service is automatically enabled.
 
 ## Run locally
 
