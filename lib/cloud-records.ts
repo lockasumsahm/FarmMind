@@ -132,3 +132,28 @@ export function compareVegetation(older:HistoryEntry,newer:HistoryEntry):{delta:
   if(Date.parse(newer.generatedAt)<=Date.parse(older.generatedAt))return {delta:null,reason:"Select two records in chronological order."};
   return {delta:newer.ndvi-older.ndvi,reason:"Change in the reported vegetation index, not a change in crop-health score. Check crop stage, field conditions and clear-pixel coverage."};
 }
+
+export type SavedFieldRecord={id:string;name:string;latitude:number;longitude:number;crop:string;savedAt:string;variety?:string;soilTexture?:string;irrigationMethod?:string;plantingDate?:string;areaAcres?:number|null};
+export const FIELD_BOOK_KEY=FIELDS;
+export const FIELD_BOOK_LIMIT=12;
+export function readFieldBook(raw:string|null):SavedFieldRecord[]{
+ if(raw===null)return [];
+ let parsed:unknown;
+ try{parsed=JSON.parse(raw);}catch{throw Error("Saved fields are damaged. Existing records have not been changed.");}
+ if(!validRecord(FIELDS,parsed))throw Error("Saved field details are invalid. Existing records have not been changed.");
+ return parsed as SavedFieldRecord[];
+}
+export function saveFieldBook(storage:Pick<Storage,"getItem"|"setItem">,field:SavedFieldRecord):{fields:SavedFieldRecord[];updated:boolean}{
+ if(!validRecord(FIELDS,[field])||!field.crop.trim())throw Error("Check the field coordinates and optional crop details before saving.");
+ const current=readFieldBook(storage.getItem(FIELDS));
+ const match=current.find(e=>e.latitude===field.latitude&&e.longitude===field.longitude&&e.crop===field.crop&&e.name===field.name);
+ if(!match&&current.length>=FIELD_BOOK_LIMIT)throw Error("Your field book is full (12 fields). Export a backup or remove an existing field before adding another.");
+ const next=[{...field,id:match?.id??field.id},...current.filter(e=>e.id!==match?.id)];
+ storage.setItem(FIELDS,JSON.stringify(next));
+ return {fields:next,updated:!!match};
+}
+export function removeFieldBook(storage:Pick<Storage,"getItem"|"setItem">,id:string):SavedFieldRecord[]{
+ const next=readFieldBook(storage.getItem(FIELDS)).filter(e=>e.id!==id);
+ storage.setItem(FIELDS,JSON.stringify(next));
+ return next;
+}

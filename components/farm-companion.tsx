@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getCropProfile } from "@/lib/crop-intelligence";
+import { FIELD_BOOK_KEY,readFieldBook,saveFieldBook,removeFieldBook } from "@/lib/cloud-records";
 import {
   AlertCircle,
   ArrowRight,
@@ -95,6 +96,7 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
   const [savedFields, setSavedFields] = useState<SavedField[]>([]);
   const [fieldName, setFieldName] = useState("");
   const [fieldbookError, setFieldbookError] = useState("");
+  const [fieldbookNotice,setFieldbookNotice]=useState("");
 
   useEffect(() => {
     if ((view !== "satellite" && view !== "all") || latitude === null || longitude === null) {
@@ -144,30 +146,11 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
   }, [latitude, longitude, view]);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("farmmind.saved-fields.v1");
-      if (!stored) return;
-      const parsed: unknown = JSON.parse(stored);
-      if (!Array.isArray(parsed)) return;
-      const valid = parsed.filter((item): item is SavedField =>
-        !!item
-        && typeof item.id === "string"
-        && typeof item.name === "string"
-        && typeof item.latitude === "number"
-        && typeof item.longitude === "number"
-        && typeof item.crop === "string"
-        && typeof item.savedAt === "string"
-        && (item.variety === undefined || typeof item.variety === "string")
-        && (item.soilTexture === undefined || typeof item.soilTexture === "string")
-        && (item.irrigationMethod === undefined || typeof item.irrigationMethod === "string")
-        && (item.plantingDate === undefined || typeof item.plantingDate === "string")
-        && (item.areaAcres === undefined || item.areaAcres === null || typeof item.areaAcres === "number")
-      );
-      setSavedFields(valid.slice(0, 12));
-    } catch {
-      setFieldbookError("Saved fields could not be read from this browser.");
-    }
-  }, []);
+    function refresh(){try{setSavedFields(readFieldBook(localStorage.getItem(FIELD_BOOK_KEY)));setFieldbookError("");}catch(e){setFieldbookError(e instanceof Error?e.message:"Saved fields could not be read.");}}
+    refresh();
+    function onStorage(e:StorageEvent){if(e.key===FIELD_BOOK_KEY||e.key===null)refresh();}
+    window.addEventListener("storage",onStorage);return ()=>window.removeEventListener("storage",onStorage);
+  },[]);
 
   useEffect(() => {
     if (!photo) {
@@ -180,9 +163,10 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
   }, [photo]);
 
   function saveCurrentField() {
-    if (latitude === null || longitude === null) return;
+    if (latitude === null || longitude === null || !crop.trim()) return;
+    setFieldbookNotice("");
     const field: SavedField = {
-      id: Date.now().toString(),
+      id: crypto.randomUUID(),
       name: fieldName.trim() || placeLabel || (crop ? crop + " field" : "My field"),
       latitude,
       longitude,
@@ -194,26 +178,17 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
       plantingDate: plantingDate || undefined,
       areaAcres: areaAcres.trim() ? Number(areaAcres) : null
     };
-    const next = [field, ...savedFields].slice(0, 12);
     try {
-      localStorage.setItem("farmmind.saved-fields.v1", JSON.stringify(next));
-      setSavedFields(next);
-      setFieldName("");
-      setFieldbookError("");
-    } catch {
-      setFieldbookError("This browser could not save the field. Check its local storage settings.");
-    }
+      const result=saveFieldBook(localStorage,field);
+      setSavedFields(result.fields);setFieldName("");setFieldbookError("");setFieldbookNotice(result.updated?"Field updated.":"Field saved on this device.");
+    } catch(e) {setFieldbookError(e instanceof Error?e.message:"This browser could not save the field.");}
   }
 
   function removeSavedField(id: string) {
-    const next = savedFields.filter((field) => field.id !== id);
-    try {
-      localStorage.setItem("farmmind.saved-fields.v1", JSON.stringify(next));
-      setSavedFields(next);
-      setFieldbookError("");
-    } catch {
-      setFieldbookError("This browser could not update the field book.");
-    }
+    if(!window.confirm("Remove this saved field? Its journal and archived observations will remain."))return;
+    setFieldbookNotice("");
+    try{setSavedFields(removeFieldBook(localStorage,id));setFieldbookError("");setFieldbookNotice("Saved field removed.");}
+    catch(e){setFieldbookError(e instanceof Error?e.message:"This browser could not update the field book.");}
   }
 
   function choosePhoto(file: File | null) {
@@ -268,18 +243,18 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
 
       const response = await fetch("/api/photo-review", {
         method: "POST",
-        body: form
+        body: form,
+        signal: AbortSignal.timeout(45000)
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || (response.status === 413 ? "The image is too large for the server." : "Photo review could not be completed."));
+      if(!data||![data.observations,data.possibleExplanations,data.checks].every(v=>Array.isArray(v)&&v.every(x=>typeof x==="string"))||typeof data.limitations!=="string")throw Error("The photo review response was incomplete. Use guided inspection instead.");
       setPhotoReview(data as PhotoReview);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Photo review could not be completed.";
       setPhotoError(message);
-      if (message.includes("OPENAI_API_KEY")) {
-        setPhotoMessage("Automatic AI review is not configured. The free guided inspection below works without an API key.");
-        setGuided(true);
-      }
+      setPhotoMessage("The free guided inspection below works without automatic image review.");
+      setGuided(true);
     } finally {
       setPhotoBusy(false);
     }
@@ -313,10 +288,10 @@ export default function FarmCompanion({ view = "all", latitude, longitude, crop,
               placeholder={placeLabel || "Name this field"}
               aria-label="Name this field"
             />
-            <button type="button" onClick={saveCurrentField} disabled={!hasLocation}>Save current field</button>
+            <button type="button" onClick={saveCurrentField} disabled={!hasLocation||!crop.trim()}>Save current field</button>
           </div>
         </div>
-        {fieldbookError ? <p className="fieldbook-error">{fieldbookError}</p> : null}
+        {fieldbookError ? <p className="fieldbook-error" role="alert">{fieldbookError}</p> : null}{fieldbookNotice?<p className="fieldbook-privacy" role="status">{fieldbookNotice}</p>:null}
         {savedFields.length ? (
           <div className="fieldbook-list">
             {savedFields.map((field) => (

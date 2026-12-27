@@ -21,6 +21,9 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Production dependency audit (report outstanding advisories)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
       - name: TypeScript verification
         run: npm run typecheck
       - name: Run unit and public-readiness suites

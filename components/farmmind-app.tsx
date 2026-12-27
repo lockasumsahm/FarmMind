@@ -242,6 +242,10 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   const [showDetails, setShowDetails] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const searchGeneration=useRef(0);
+  const gpsGeneration=useRef(0);
+  function invalidateSearch(){searchGeneration.current++;setSearching(false);setPlaces([]);setSearchError("");}
+  function invalidateGps(){gpsGeneration.current++;setGpsLoading(false);setGpsError("");}
   const [scanning, setScanning] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState("");
@@ -267,7 +271,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     setSessionReady(true);
   },[]);
   useEffect(()=>{if(!sessionReady)return;try{if(visibleScan)sessionStorage.setItem(SESSION_KEY,JSON.stringify({version:1,place:selectedPlace,scan:visibleScan}));else sessionStorage.removeItem(SESSION_KEY);}catch{setSessionNotice("This report cannot be retained after a refresh on this browser.");}},[sessionReady,visibleScan,selectedPlace]);
-  function clearActiveField(){setScan(null);setLatitude("");setLongitude("");setCrop("");setBoundary([]);setSelectedPlace("");setPlaceQuery("");setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setRestored(false);setError("");try{sessionStorage.removeItem(SESSION_KEY);}catch{}router.push("/scan");}
+  function clearActiveField(){invalidateSearch();invalidateGps();setScan(null);setLatitude("");setLongitude("");setCrop("");setBoundary([]);setSelectedPlace("");setPlaceQuery("");setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setRestored(false);setError("");try{sessionStorage.removeItem(SESSION_KEY);}catch{}router.push("/scan");}
 
   const latitudeNumber = latitude.trim() === "" ? null : Number(latitude);
   const longitudeNumber = longitude.trim() === "" ? null : Number(longitude);
@@ -299,10 +303,13 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
       setGpsError("This browser does not provide location access. Search for a place or enter coordinates instead.");
       return;
     }
+    invalidateSearch();
+    const request=++gpsGeneration.current;
     setGpsLoading(true);
     setGpsError("");
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if(request!==gpsGeneration.current)return;
         const nextLatitude = position.coords.latitude;
         const nextLongitude = position.coords.longitude;
         if (nextLatitude < -60 || nextLatitude > 60) {
@@ -321,6 +328,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
         setGpsLoading(false);
       },
       (locationError) => {
+        if(request!==gpsGeneration.current)return;
         const message = locationError.code === locationError.PERMISSION_DENIED
           ? "Location permission was not granted. You can still search for your farm or enter coordinates."
           : locationError.code === locationError.TIMEOUT
@@ -335,6 +343,8 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
 
   async function searchPlaces() {
     if (placeQuery.trim().length < 2) return;
+    invalidateGps();
+    const request=++searchGeneration.current;
     setSearching(true);
     setSearchError("");
     setPlaces([]);
@@ -342,16 +352,18 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
       const response = await fetch("/api/geocode?q=" + encodeURIComponent(placeQuery.trim()), {signal: AbortSignal.timeout(12_000)});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Place search failed.");
+      if(request!==searchGeneration.current)return;
       setPlaces(data.results ?? []);
       if (!data.results?.length) setSearchError("No matching places. Try a larger town or enter coordinates below.");
     } catch (err) {
-      setSearchError(err instanceof Error ? err.message : "Place search failed.");
+      if(request===searchGeneration.current)setSearchError(err instanceof Error ? err.message : "Place search failed.");
     } finally {
-      setSearching(false);
+      if(request===searchGeneration.current)setSearching(false);
     }
   }
 
   function choosePlace(place: Place) {
+    invalidateGps();invalidateSearch();
     setLatitude(String(place.latitude));
     setLongitude(String(place.longitude));
     clearFieldDetails();
@@ -369,8 +381,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     const requestedSignature = signature;
     setScanning(true);
     setError("");
-    setScan(null);
-    setRestored(false);
+    // Keep the previous matching report until the new scan has passed validation.
     const requestInput={latitude:latitudeNumber,longitude:longitudeNumber,crop,plantingDate:plantingDate||null,areaAcres:areaAcres.trim()?Number(areaAcres):null,variety:variety.trim()||null,soilTexture:soilTexture||null,irrigationMethod:irrigationMethod||null,boundary:boundary.length>=3?boundary:null};
     try {
       const response = await fetch("/api/scan", {
@@ -385,7 +396,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
       const validated=parseScan(data);
       if(!validated||!sameScanInput(validated.input,requestInput))throw Error("The data response could not be verified for this field. Please try a new scan.");
       completedSignature.current = requestedSignature;
-      setScan(validated);setNow(Date.now());
+      setScan(validated);setRestored(false);setNow(Date.now());
       if(currentPath.current==="/scan") router.push("/report");
     } catch (err) {
       if (currentSignature.current === requestedSignature) setError(err instanceof Error ? err.message : "The scan could not be completed.");
@@ -395,7 +406,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   }
 
 
-  const fieldTools = (view:"fieldbook"|"satellite"|"photo") => (<FarmCompanion view={view}
+  const fieldTools = (view:"fieldbook"|"satellite"|"photo") => (<FarmCompanion key={view==="photo"?"photo:"+(inspectionCrop??crop):view} view={view}
             latitude={coordinatesValid ? latitudeNumber : null}
             longitude={coordinatesValid ? longitudeNumber : null}
             crop={view==="photo" ? inspectionCrop ?? crop : crop}
@@ -406,6 +417,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
             plantingDate={plantingDate}
             areaAcres={areaAcres}
             onSelectField={(field) => {
+              invalidateGps();invalidateSearch();
               setLatitude(field.latitude.toFixed(6));
               setLongitude(field.longitude.toFixed(6));
               let savedBoundary:Array<{lat:number;lon:number}>=[];
@@ -477,7 +489,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               <label className="field-label" htmlFor="place-search">PLACE SEARCH</label>
               <div className="place-search">
                 <Search size={17} />
-                <input id="place-search" value={placeQuery} onChange={(event) => setPlaceQuery(event.target.value)} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();if(!searching)void searchPlaces();}}} placeholder="City, district or village" autoComplete="off" />
+                <input id="place-search" value={placeQuery} onChange={(event) => {invalidateSearch();invalidateGps();setPlaceQuery(event.target.value);}} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();if(!searching)void searchPlaces();}}} placeholder="City, district or village" autoComplete="off" />
                 <button type="button" onClick={() => void searchPlaces()} disabled={searching || placeQuery.trim().length < 2} aria-label="Search places">
                   {searching ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
                 </button>
@@ -507,11 +519,11 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               <div className="coordinate-grid">
                 <label>
                   <span className="field-label">LATITUDE</span>
-                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="30.19" required />
+                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { invalidateGps();invalidateSearch();setLatitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="30.19" required />
                 </label>
                 <label>
                   <span className="field-label">LONGITUDE</span>
-                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="71.47" required />
+                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { invalidateGps();invalidateSearch();setLongitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="71.47" required />
                 </label>
               </div>
               {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −60° to 60°.</p> : null}
@@ -523,7 +535,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               </div>
               <label className="field-label" htmlFor="crop-select">CROP TYPE</label>
               <div className="select-wrap">
-                <select id="crop-select" value={crop} onChange={(event) => { setCrop(event.target.value); setScan(null); }} required>
+                <select id="crop-select" value={crop} onChange={(event) => { if(event.target.value!==crop){setVariety("");setPlantingDate("");setScan(null);setRestored(false);}setCrop(event.target.value); }} required>
                   <option value="">Select a crop</option>
                   {cropOptions.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
@@ -610,7 +622,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
           </div>
           {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} points={boundary} onChange={setBoundary} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
           {fieldTools("fieldbook")}
-          {error ? <div className="error-banner"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span></div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}
+          {error ? <div className="error-banner" role="alert"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span>{visibleScan?<Link href="/report">Open your previous dated report</Link>:null}</div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}
         </section>
 
         {scanning ? (
@@ -778,7 +790,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
          ) : <EmptyReport />}</>,
     "/satellite": <><PageIntro title="See your field from space." description="Explore real regional scene previews and acquisition dates."/>{fieldContext}<div className="platform-content">{fieldTools("satellite")}</div></>,
     "/crop-doctor": <><PageIntro title="Inspect your crop." description="Use visual observations and guided field checks. Photo review is optional and not a confirmed diagnosis."/><div className="platform-content"><label className="tool-crop-select">Crop for inspection<select value={inspectionCrop ?? crop} onChange={e=>setInspectionCrop(e.target.value)}><option value="">Select crop</option>{cropOptions.map(c=><option key={c}>{c}</option>)}</select></label>{fieldTools("photo")}</div></>,
-    "/crops": <><PageIntro title="Crop knowledge library" description="Browse crop profiles, typical growth stages and seasonal context."/><CropLibrary onChooseCrop={nextCrop=>{setCrop(nextCrop);setVariety("");setScan(null);router.push("/scan");}}/></>,
+    "/crops": <><PageIntro title="Crop knowledge library" description="Browse crop profiles, typical growth stages and seasonal context."/><CropLibrary onChooseCrop={nextCrop=>{if(nextCrop!==crop){setVariety("");setPlantingDate("");setScan(null);setRestored(false);}setCrop(nextCrop);router.push("/scan");}}/></>,
     "/crop-plan": <><PageIntro title="Your crop plan." description="Growth-stage information, personal field context and your inspection journal."/>{fieldContext}<div className="platform-content">{coordinatesValid&&crop ? <>{!visibleScan?<p className="scan-help">Crop reference and field journal are available without a scan. Weather and satellite context will appear after a scan.</p>:null}<CropIntelligence key={latitudeNumber?.toFixed(6)+","+longitudeNumber?.toFixed(6)+":"+crop}
               crop={crop}
               fieldKey={latitudeNumber!.toFixed(6) + "," + longitudeNumber!.toFixed(6)}

@@ -207,3 +207,8 @@ Navigation is grouped by farmer task. The local checklist can be reset for a new
 ## Saved field history
 
 The `/history` page stores up to 40 manually saved compact observations per browser. Save from an actual field report; each record preserves the scan timestamp, original satellite observation date, source, coordinates, crop and boundary, plus the FAO WaPOR date and value when available. Comparisons require the same field geometry, crop, planting date and variety, matching satellite product, and a genuinely newer observation date. No historical reading is invented. History is included in local and optional cloud workspace backups; the history-only export can be restored through My workspace. No background monitoring is performed. The archive is not a validated crop-health measure.
+
+
+## Reliability hardening
+
+Fieldbook saves read and validate persisted records, update matching named fields, and refuse to silently evict a thirteenth field. Stale GPS/search responses are ignored. Changing crop clears previous planting date and variety. A failed same-field refresh preserves the previous dated report. Crop-photo review resets on crop changes and offers guided inspection when automatic review fails. Incomplete SoilGrids results are cached for ten minutes rather than thirty days. CI reports production dependency advisories; this diagnostic is non-blocking until compatible remediation is verified.

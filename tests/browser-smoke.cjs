@@ -98,6 +98,10 @@ async function main(){
  await page.locator(".crop-journal-task-list input").first().check();await page.getByRole("button",{name:"Reset checklist"}).click();assert.equal(await page.locator(".crop-journal-task-list input").first().isChecked(),false);await page.locator(".crop-journal-task-list input").first().check();
  await page.locator(".crop-journal-entry textarea").fill("Automated test observation");await page.getByRole("button",{name:"Save field observation"}).click();
  await page.getByText("Automated test observation",{exact:true}).waitFor();
+ await navigate("/scan","Field scan");
+ await page.unroute("**/api/scan");await page.route("**/api/scan",route=>route.fulfill({status:503,json:{error:"Test provider unavailable"}}));
+ await page.getByRole("button",{name:"Run deep scan"}).click();await page.getByText("Test provider unavailable",{exact:true}).waitFor();await page.getByRole("link",{name:"Open your previous dated report"}).click();await page.locator("#scan-report").waitFor();
+ await page.unroute("**/api/scan");await page.route("**/api/scan",async route=>{const body=route.request().postDataJSON();await route.fulfill({json:{...scan,input:{...scan.input,...body}}});});
  await navigate("/water","Water planner");
  await page.getByLabel("Crop coefficient (Kc)").fill("1.1");
  await page.getByLabel("Effective rainfall (mm, optional)").fill("0");

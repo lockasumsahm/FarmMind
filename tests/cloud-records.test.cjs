@@ -64,3 +64,21 @@ test("history limit and storage failure never silently discard older records",()
  assert.throws(()=>saveHistory(store,newer),/History is full/);
  assert.throws(()=>saveHistory({getItem:()=>null,setItem:()=>{throw Error("quota")}},record),/quota/);
 });
+
+const {FIELD_BOOK_KEY,FIELD_BOOK_LIMIT,readFieldBook,saveFieldBook,removeFieldBook}=mod.exports;
+test("field book never silently evicts an existing farm",()=>{
+ const fields=Array.from({length:FIELD_BOOK_LIMIT},(_,i)=>({id:String(i),name:"Field "+i,latitude:30,longitude:71,crop:"Wheat",savedAt:"2026-12-27T00:00:00Z"}));
+ const map=new Map([[FIELD_BOOK_KEY,JSON.stringify(fields)]]);
+ const store={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.throws(()=>saveFieldBook(store,{...fields[0],id:"new",name:"New field"}),/full/);
+ assert.deepEqual(readFieldBook(map.get(FIELD_BOOK_KEY)),fields);
+ const result=saveFieldBook(store,{...fields[0],id:"new",variety:"Updated"});
+ assert.equal(result.updated,true);assert.equal(result.fields.length,FIELD_BOOK_LIMIT);assert.equal(result.fields[0].id,fields[0].id);
+ assert.equal(removeFieldBook(store,fields[1].id).length,FIELD_BOOK_LIMIT-1);
+});
+test("field book does not overwrite invalid or corrupted saved records",()=>{
+ for(const raw of ["{",JSON.stringify([{id:"x",latitude:NaN}])]){
+  const store={getItem:()=>raw,setItem:()=>{assert.fail("must not overwrite")}};
+  assert.throws(()=>saveFieldBook(store,{id:"test",name:"Test",latitude:30,longitude:71,crop:"Wheat",savedAt:"2026-12-27T00:00:00Z"}),/damaged|invalid/);
+ }
+});
