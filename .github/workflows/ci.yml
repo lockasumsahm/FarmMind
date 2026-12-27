@@ -27,6 +27,8 @@ jobs:
         run: node --test tests/http-security.test.cjs
       - name: Test field planning calculations
         run: node --test tests/field-planning.test.cjs
+      - name: Test Sentinel-2 point sampling math
+        run: node --test tests/sentinel-ndvi.test.cjs
       - name: Test MODIS quality screening
         run: node --test tests/modis-quality.test.cjs
       - name: Build application
