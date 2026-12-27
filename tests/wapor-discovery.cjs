@@ -3,10 +3,10 @@ async function get(url,options={}){const r=await fetch(url,{...options,signal:Ab
 async function main(){
  try{
   const catalog=await get(base);const response=catalog.response??catalog;const items=response.items??[];
-  console.log("WAPOR MAPSETS",items.map(x=>({code:x.code,caption:x.caption,unit:x.unit,description:x.description})).filter(x=>/L1-(AETI|RSM)-D/.test(x.code||"")));
+  console.log("WAPOR MAPSET FIELDS",Object.keys(items[0]||{}));console.log("WAPOR MAPSETS SAMPLE",items.slice(0,12));
   for(const code of ["L1-AETI-D","L1-RSM-D"]){
    const data=await get(base+"/"+code+"/rasters");const body=data.response??data;const rasters=body.items??[];
-   console.log("WAPOR RASTER META",code,{count:rasters.length,keys:Object.keys(rasters[0]||{}),latest:rasters.slice(-2).map(x=>({code:x.code,downloadUrl:x.downloadUrl,unit:x.unit,scale:x.scale,conversionFactor:x.conversionFactor,metadata:x.metadata}))});
+   console.log("WAPOR RASTER META",code,{count:rasters.length,keys:Object.keys(rasters[0]||{}),latest:rasters.slice(-2).map(x=>({code:x.code,downloadUrl:x.downloadUrl,measureCaption:x.measureCaption,measureUnit:x.measureUnit,scale:x.scale,offset:x.offset,srs:x.srs,extent:x.extent,affineTransform:x.affineTransform,width:x.width,height:x.height,noDataValue:x.noDataValue,created:x.created,updated:x.updated}))});
    const latest=rasters.slice().sort((a,b)=>String(a.code).localeCompare(String(b.code))).at(-1);
    if(latest?.downloadUrl){
     const h=await fetch(latest.downloadUrl,{method:"HEAD",signal:AbortSignal.timeout(12000)});
