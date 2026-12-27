@@ -43,6 +43,11 @@ type SavedField = {
   longitude: number;
   crop: string;
   savedAt: string;
+  variety?: string;
+  soilTexture?: string;
+  irrigationMethod?: string;
+  plantingDate?: string;
+  areaAcres?: number | null;
 };
 
 type Props = {
@@ -50,6 +55,11 @@ type Props = {
   longitude: number | null;
   crop: string;
   placeLabel: string;
+  variety: string;
+  soilTexture: string;
+  irrigationMethod: string;
+  plantingDate: string;
+  areaAcres: string;
   onSelectField: (field: SavedField) => void;
 };
 
@@ -65,7 +75,7 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
-export default function FarmCompanion({ latitude, longitude, crop, placeLabel, onSelectField }: Props) {
+export default function FarmCompanion({ latitude, longitude, crop, placeLabel, variety, soilTexture, irrigationMethod, plantingDate, areaAcres, onSelectField }: Props) {
   const [scenes, setScenes] = useState<SatelliteScene[]>([]);
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteError, setSatelliteError] = useState("");
@@ -137,6 +147,11 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, o
         && typeof item.longitude === "number"
         && typeof item.crop === "string"
         && typeof item.savedAt === "string"
+        && (item.variety === undefined || typeof item.variety === "string")
+        && (item.soilTexture === undefined || typeof item.soilTexture === "string")
+        && (item.irrigationMethod === undefined || typeof item.irrigationMethod === "string")
+        && (item.plantingDate === undefined || typeof item.plantingDate === "string")
+        && (item.areaAcres === undefined || item.areaAcres === null || typeof item.areaAcres === "number")
       );
       setSavedFields(valid.slice(0, 12));
     } catch {
@@ -162,7 +177,12 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, o
       latitude,
       longitude,
       crop: crop || "Other",
-      savedAt: new Date().toISOString()
+      savedAt: new Date().toISOString(),
+      variety: variety.trim() || undefined,
+      soilTexture: soilTexture || undefined,
+      irrigationMethod: irrigationMethod || undefined,
+      plantingDate: plantingDate || undefined,
+      areaAcres: areaAcres.trim() ? Number(areaAcres) : null
     };
     const next = [field, ...savedFields].slice(0, 12);
     try {
@@ -276,7 +296,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, o
               <article className="fieldbook-item" key={field.id}>
                 <div className="fieldbook-item-main">
                   <strong>{field.name}</strong>
-                  <span>{field.crop} · {field.latitude.toFixed(4)}, {field.longitude.toFixed(4)}</span>
+                  <span>{field.crop}{field.variety ? " · " + field.variety : ""}{field.irrigationMethod ? " · " + field.irrigationMethod : ""} · {field.latitude.toFixed(4)}, {field.longitude.toFixed(4)}</span>
                   <small>Saved {formatDate(field.savedAt)}</small>
                 </div>
                 <button type="button" className="fieldbook-open" onClick={() => onSelectField(field)}>Open field <ArrowRight size={13} /></button>
