@@ -110,7 +110,7 @@ function NdviChart({ scan }: { scan: FarmScan }) {
   const series = scan.vegetation.series;
   const ndviSource = scan.sources.find(source => source.id === "ndvi");
   const sourceFootnote = ndviSource?.name.includes("Sentinel-2")
-    ? "10 m Sentinel-2 L2A point samples · 20 m Sen2Cor clear-land mask · not a whole-field average"
+    ? (scan.input.boundary?.length ? "10 m Sentinel-2 L2A · median of up to five in-boundary samples · 20 m Sen2Cor clear-land mask" : "10 m Sentinel-2 L2A single-point sample · 20 m Sen2Cor clear-land mask")
     : ndviSource?.name.includes("MODIS")
       ? "250 m MODIS MOD13Q1 · 16-day composites · good pixel-reliability class only"
       : "No valid satellite observation is available for this coordinate.";
@@ -554,7 +554,7 @@ export default function FarmMindApp() {
               </div>
               <div className="map-caption">
                 <span className="caption-mark">i</span>
-                <p>Satellite and gridded datasets describe the area around this coordinate. They do not identify property boundaries or verify the exact edge of a field.</p>
+                <p>The drawn boundary guides vegetation sampling only; it is not independently verified. Weather, soil and solar products remain tied to the selected coordinate.</p>
               </div>
             </div>
           </div>
