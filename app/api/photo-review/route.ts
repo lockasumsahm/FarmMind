@@ -15,6 +15,11 @@ const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 8 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES + 256 * 1024) {
+    return NextResponse.json({ error: "The upload must be smaller than 8 MB." }, { status: 413 });
+  }
+
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
