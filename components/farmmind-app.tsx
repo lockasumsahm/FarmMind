@@ -222,13 +222,14 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   const pathname=usePathname();
   const currentPath=useRef(pathname); currentPath.current=pathname;
   useEffect(()=>setMobileNavOpen(false),[pathname]);
-  useEffect(()=>{if(pathname!=="/")return;const legacy:Record<string,string>={"#scan":"/scan","#scan-report":"/report","#field-evidence":"/satellite","#crop-library":"/crops","#workspace":"/workspace","#method":"/research","#sources":"/research","#farm-resources":"/research"};const target=legacy[window.location.hash];if(target)router.replace(target);},[pathname,router]);
+  useEffect(()=>{if(pathname!=="/")return;const hash=new URLSearchParams(window.location.hash.slice(1));const query=new URLSearchParams(window.location.search);if(hash.has("access_token")||hash.has("error")||hash.get("type")==="recovery"||query.has("code")||query.has("error")){window.location.replace("/workspace"+window.location.search+window.location.hash);return;}const legacy:Record<string,string>={"#scan":"/scan","#scan-report":"/report","#field-evidence":"/satellite","#crop-library":"/crops","#workspace":"/workspace","#method":"/research","#sources":"/research","#farm-resources":"/research"};const target=legacy[window.location.hash];if(target)router.replace(target);},[pathname,router]);
   const [placeQuery, setPlaceQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [selectedPlace, setSelectedPlace] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [crop, setCrop] = useState("");
+  const [inspectionCrop,setInspectionCrop]=useState<string|null>(null);
   const [plantingDate, setPlantingDate] = useState("");
   const [areaAcres, setAreaAcres] = useState("");
   const [boundary, setBoundary] = useState<Array<{lat:number;lon:number}>>([]);
@@ -383,7 +384,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   const fieldTools = (view:"fieldbook"|"satellite"|"photo") => (<FarmCompanion view={view}
             latitude={coordinatesValid ? latitudeNumber : null}
             longitude={coordinatesValid ? longitudeNumber : null}
-            crop={crop}
+            crop={view==="photo" ? inspectionCrop ?? crop : crop}
             placeLabel={selectedPlace}
             variety={variety}
             soilTexture={soilTexture}
@@ -758,7 +759,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
           </section>
          ) : <EmptyReport />}</>,
     "/satellite": <><PageIntro title="See your field from space." description="Explore real regional scene previews and acquisition dates."/>{fieldContext}<div className="platform-content">{fieldTools("satellite")}</div></>,
-    "/crop-doctor": <><PageIntro title="Inspect your crop." description="Use visual observations and guided field checks. Photo review is optional and not a confirmed diagnosis."/><div className="platform-content"><label className="tool-crop-select">Crop for inspection<select value={crop} onChange={e=>{setCrop(e.target.value);setScan(null);}}><option value="">Select crop</option>{cropOptions.map(c=><option key={c}>{c}</option>)}</select></label>{fieldTools("photo")}</div></>,
+    "/crop-doctor": <><PageIntro title="Inspect your crop." description="Use visual observations and guided field checks. Photo review is optional and not a confirmed diagnosis."/><div className="platform-content"><label className="tool-crop-select">Crop for inspection<select value={inspectionCrop ?? crop} onChange={e=>setInspectionCrop(e.target.value)}><option value="">Select crop</option>{cropOptions.map(c=><option key={c}>{c}</option>)}</select></label>{fieldTools("photo")}</div></>,
     "/crops": <><PageIntro title="Crop knowledge library" description="Browse crop profiles, typical growth stages and seasonal context."/><CropLibrary onChooseCrop={nextCrop=>{setCrop(nextCrop);setVariety("");setScan(null);router.push("/scan");}}/></>,
     "/crop-plan": <><PageIntro title="Your crop plan." description="Growth-stage information, personal field context and your inspection journal."/>{fieldContext}<div className="platform-content">{visibleScan&&scan ? <>            <CropIntelligence
               crop={scan.input.crop}

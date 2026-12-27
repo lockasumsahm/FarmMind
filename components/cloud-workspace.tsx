@@ -73,7 +73,7 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
     setBusy(true);setMessage("");
     try{
       const address=email.trim();
-      const redirectTo=window.location.origin+"/workspace";
+      const redirectTo=window.location.origin+"/";
       if(mode==="signup"){
         const {data,error}=await client.auth.signUp({email:address,password,options:{emailRedirectTo:redirectTo}});
         if(error)throw error;

@@ -194,4 +194,4 @@ The public site also includes a short farmer guide in English and Urdu at `/guid
 - `/workspace`: Saved fields, records and cloud backups
 - `/research`: Data sources, methodology and limitations
 
-Navigation uses actual Next.js routes and a shared in-memory field context. The active field and latest scan survive client-side navigation; a full reload clears unsaved scan state. Saved fields, boundaries and journals continue to use their existing local storage, and cloud backups remain explicit. Production authentication redirects should allow `/workspace`.
+Navigation uses actual Next.js routes and a shared in-memory field context. The active field and latest scan survive client-side navigation; a full reload clears unsaved scan state. Saved fields, boundaries and journals continue to use their existing local storage, and cloud backups remain explicit. Existing root authentication callback links are forwarded to `/workspace` on the same origin.
