@@ -218,12 +218,14 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
     const screened = qualityScreenModisNdvi(ndviData.subset ?? [],qaData.subset ?? [],scale);
     const series = screened.series;
     const latest = series.length ? series[series.length-1].date : null;
+    const ageDays=latest?Math.floor((Date.parse(ymd(now)+"T00:00:00Z")-Date.parse(latest+"T00:00:00Z"))/DAY):null;
+    const status:SourceStatus["status"]=!series.length?"unavailable":ageDays!==null&&ageDays>40?"partial":"available";
     const detail = series.length
-      ? series.length+" good-quality 250 m, 16-day MOD13Q1 observations returned. Pixel-reliability classes other than 0 were excluded; "+screened.rejected+" poor/invalid samples rejected and "+screened.missingQuality+" samples omitted because quality metadata was missing."
+      ? series.length+" good-quality 250 m, 16-day MOD13Q1 observations returned. Pixel-reliability classes other than 0 were excluded; "+screened.rejected+" poor/invalid samples rejected and "+screened.missingQuality+" samples omitted because quality metadata was missing."+ (ageDays!==null?" Latest retained composite is "+ageDays+" days old.":"")
       : "No good-quality MODIS pixel was available. Cloudy, marginal, snow/ice, invalid and missing-quality samples are not used.";
     return {
       series,
-      status:sourceStatus("ndvi","NASA MODIS NDVI",series.length?"available":"unavailable",detail,latest,"https://modis.ornl.gov/")
+      status:sourceStatus("ndvi","NASA MODIS NDVI",status,detail,latest,"https://modis.ornl.gov/")
     };
   } catch (error) {
     return {
