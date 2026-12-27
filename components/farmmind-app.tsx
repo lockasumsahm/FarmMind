@@ -516,7 +516,7 @@ export default function FarmMindApp() {
                   </label>
                   <label>
                     <span className="field-label">FIELD AREA · ACRES</span>
-                    <input type="number" min="0.1" step="0.1" value={areaAcres} onChange={(event) => setAreaAcres(event.target.value)} placeholder="Optional" />
+                    <input type="number" min="0.0001" step="any" value={areaAcres} onChange={(event) => setAreaAcres(event.target.value)} placeholder="Optional" />
                   </label>
                   <label>
                     <span className="field-label">VARIETY / HYBRID</span>
@@ -581,7 +581,7 @@ export default function FarmMindApp() {
               </div>
             </div>
           </div>
-          {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} onApply={(acres)=>{setAreaAcres(String(Number(acres.toFixed(4))));setShowDetails(true);setScan(null);}} /> : null}
+          {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
           <FarmCompanion
             latitude={coordinatesValid ? latitudeNumber : null}
             longitude={coordinatesValid ? longitudeNumber : null}
