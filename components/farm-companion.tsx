@@ -1,0 +1,304 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  Cloud,
+  ExternalLink,
+  ImagePlus,
+  LoaderCircle,
+  Satellite,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+  X
+} from "lucide-react";
+
+type SatelliteScene = {
+  id: string;
+  date: string | null;
+  cloudCover: number | null;
+  platform: string;
+  previewUrl: string;
+  sceneUrl: string | null;
+};
+
+type PhotoReview = {
+  observations: string[];
+  possibleExplanations: string[];
+  checks: string[];
+  limitations: string;
+  reviewedAt: string;
+  method: string;
+  stored: false;
+};
+
+type Props = {
+  latitude: number | null;
+  longitude: number | null;
+  crop: string;
+};
+
+function formatDate(value: string | null) {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(date);
+}
+
+export default function FarmCompanion({ latitude, longitude, crop }: Props) {
+  const [scenes, setScenes] = useState<SatelliteScene[]>([]);
+  const [satelliteLoading, setSatelliteLoading] = useState(false);
+  const [satelliteError, setSatelliteError] = useState("");
+  const [satelliteSource, setSatelliteSource] = useState("https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [photoReview, setPhotoReview] = useState<PhotoReview | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [photoMessage, setPhotoMessage] = useState("");
+
+  useEffect(() => {
+    if (latitude === null || longitude === null) {
+      setScenes([]);
+      setSatelliteError("");
+      setSatelliteLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSatelliteLoading(true);
+      setSatelliteError("");
+      setScenes([]);
+      try {
+        const query = new URLSearchParams({
+          latitude: String(latitude),
+          longitude: String(longitude)
+        });
+        const response = await fetch("/api/imagery?" + query.toString(), {
+          signal: controller.signal,
+          cache: "no-store"
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Satellite imagery could not be loaded.");
+        setScenes(Array.isArray(data.scenes) ? data.scenes : []);
+        if (typeof data.sourceUrl === "string") setSatelliteSource(data.sourceUrl);
+        if (!data.scenes?.length) {
+          setSatelliteError("No previewable Sentinel-2 scene was returned for this point in the last 90 days. This can happen because of cloud cover, acquisition timing or catalogue availability.");
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setSatelliteError(error instanceof Error ? error.message : "Satellite imagery could not be loaded.");
+      } finally {
+        if (!controller.signal.aborted) setSatelliteLoading(false);
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [latitude, longitude]);
+
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreview("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(photo);
+    setPhotoPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [photo]);
+
+  function choosePhoto(file: File | null) {
+    setPhotoError("");
+    setPhotoMessage("");
+    setPhotoReview(null);
+    if (!file) {
+      setPhoto(null);
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setPhoto(null);
+      setPhotoError("Please choose a JPEG, PNG or WebP image.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setPhoto(null);
+      setPhotoError("The image must be smaller than 8 MB.");
+      return;
+    }
+    setPhoto(file);
+  }
+
+  async function reviewPhoto() {
+    if (!photo || photoBusy) return;
+    setPhotoBusy(true);
+    setPhotoError("");
+    setPhotoMessage("");
+    setPhotoReview(null);
+    try {
+      const form = new FormData();
+      form.append("image", photo);
+      form.append("crop", crop || "Unknown crop");
+      if (latitude !== null) form.append("latitude", String(latitude));
+      if (longitude !== null) form.append("longitude", String(longitude));
+
+      const response = await fetch("/api/photo-review", {
+        method: "POST",
+        body: form
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Photo review could not be completed.");
+      setPhotoReview(data as PhotoReview);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Photo review could not be completed.";
+      setPhotoError(message);
+      if (message.includes("OPENAI_API_KEY")) {
+        setPhotoMessage("The photo tool is ready in the interface, but a server-side OpenAI key must be configured before it can analyse images.");
+      }
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  const hasLocation = latitude !== null && longitude !== null;
+
+  return (
+    <section className="farm-companion">
+      <div className="companion-heading">
+        <div>
+          <div className="eyebrow"><span>03</span> FIELD EVIDENCE</div>
+          <h2>See the land. Inspect the crop.</h2>
+          <p>Satellite scenes are real observations with acquisition dates. Crop photographs are reviewed only when you choose to submit them.</p>
+        </div>
+        <div className="companion-index">COPERNICUS / SENTINEL-2</div>
+      </div>
+
+      <section className="satellite-module">
+        <div className="module-heading">
+          <div className="module-title">
+            <span className="module-icon"><Satellite size={18} /></span>
+            <div>
+              <strong>Satellite scene archive</strong>
+              <small>Sentinel-2 Level-2A · true colour · 10 m native bands</small>
+            </div>
+          </div>
+          <a href={satelliteSource} target="_blank" rel="noreferrer">Catalogue <ExternalLink size={13} /></a>
+        </div>
+
+        {!hasLocation ? (
+          <div className="satellite-empty">
+            <Satellite size={23} />
+            <strong>Choose a farm location to retrieve satellite scenes.</strong>
+            <span>FarmMind searches the Sentinel-2 catalogue around the selected coordinates.</span>
+          </div>
+        ) : satelliteLoading ? (
+          <div className="satellite-empty">
+            <LoaderCircle className="spin" size={23} />
+            <strong>Searching real satellite acquisitions…</strong>
+            <span>Checking the last 90 days for scenes over {latitude.toFixed(4)}, {longitude.toFixed(4)}.</span>
+          </div>
+        ) : scenes.length ? (
+          <div className="satellite-grid">
+            {scenes.map((scene, index) => (
+              <article className="satellite-scene" key={scene.id}>
+                <a className="satellite-image-link" href={scene.sceneUrl || scene.previewUrl} target="_blank" rel="noreferrer" aria-label={"Open satellite scene " + scene.id}>
+                  <img src={scene.previewUrl} alt={"Sentinel-2 satellite preview acquired " + formatDate(scene.date)} loading={index < 2 ? "eager" : "lazy"} />
+                  <span className="scene-image-label">SCENE {String(index + 1).padStart(2, "0")}</span>
+                </a>
+                <div className="scene-meta">
+                  <div><strong>{formatDate(scene.date)}</strong><span>{scene.platform}</span></div>
+                  <span className="cloud-chip"><Cloud size={12} /> {scene.cloudCover === null ? "Cloud n/a" : Math.round(scene.cloudCover) + "% cloud"}</span>
+                </div>
+                <div className="scene-id">{scene.id}</div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="satellite-empty satellite-error">
+            <AlertCircle size={22} />
+            <strong>Satellite scenes unavailable</strong>
+            <span>{satelliteError || "No real scene was returned. No sample imagery is shown."}</span>
+          </div>
+        )}
+
+        <div className="satellite-footnote">
+          <ShieldCheck size={14} />
+          <span>Contains modified Copernicus Sentinel data. Acquisition date and cloud cover are catalogue metadata. Scenes are not live video and may be affected by cloud or haze.</span>
+        </div>
+      </section>
+
+      <section className="photo-module">
+        <div className="photo-intro">
+          <div className="eyebrow">ON-THE-GROUND EVIDENCE</div>
+          <h3>Bring a crop photo into the field report.</h3>
+          <p>Take a close-up of a leaf, stem, fruit or whole plant. FarmMind can describe visible signs and suggest simple checks. It cannot confirm a disease from one photo.</p>
+          <div className="photo-privacy"><ShieldCheck size={15} /> Images are submitted only when you press review and are not stored by FarmMind.</div>
+        </div>
+
+        <div className="photo-workspace">
+          <label className={"photo-dropzone" + (photoPreview ? " has-photo" : "")}>
+            {photoPreview ? (
+              <>
+                <img src={photoPreview} alt="Selected crop photograph preview" />
+                <span className="photo-replace"><Camera size={14} /> Replace photograph</span>
+              </>
+            ) : (
+              <>
+                <span className="photo-upload-icon"><ImagePlus size={24} /></span>
+                <strong>Choose or take a photograph</strong>
+                <span>JPEG, PNG or WebP · up to 8 MB</span>
+                <span className="photo-browse"><Upload size={14} /> Select image</span>
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)}
+            />
+          </label>
+
+          {photo ? (
+            <div className="photo-file-row">
+              <span>{photo.name}</span>
+              <button type="button" onClick={() => choosePhoto(null)} aria-label="Remove selected photo"><X size={15} /></button>
+            </div>
+          ) : null}
+
+          <button type="button" className="photo-review-button" onClick={() => void reviewPhoto()} disabled={!photo || photoBusy}>
+            {photoBusy ? <><LoaderCircle className="spin" size={16} /> Reviewing image…</> : <><Sparkles size={16} /> Review crop photograph <ArrowRight size={16} /></>}
+          </button>
+          {photoError ? <p className="photo-error"><AlertCircle size={14} /> {photoError}</p> : null}
+          {photoMessage ? <p className="photo-message">{photoMessage}</p> : null}
+        </div>
+      </section>
+
+      {photoReview ? (
+        <section className="photo-result">
+          <div className="photo-result-heading">
+            <div><div className="eyebrow">IMAGE REVIEW</div><h3>What is visible in this photograph</h3></div>
+            <span className="photo-ai-label"><Sparkles size={13} /> AI-assisted · not a diagnosis</span>
+          </div>
+          <div className="photo-result-grid">
+            <div><strong>Visible observations</strong><ul>{photoReview.observations.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+            <div><strong>Possible explanations</strong><ul>{photoReview.possibleExplanations.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+            <div><strong>What to check next</strong><ul>{photoReview.checks.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+          </div>
+          <p className="photo-limitations">{photoReview.limitations}</p>
+          <div className="photo-result-foot"><CheckCircle2 size={14} /> Processed for this request · not saved to a FarmMind account</div>
+        </section>
+      ) : null}
+    </section>
+  );
+}
