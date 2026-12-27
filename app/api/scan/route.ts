@@ -4,12 +4,13 @@ import { runFarmScan, type FarmScan } from "@/lib/farmmind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const inputSchema = z.object({
   latitude: z.number().finite().min(-60).max(60),
   longitude: z.number().finite().min(-180).max(180),
   crop: z.string().trim().min(1).max(40),
-  plantingDate: z.string().optional().nullable(),
+  plantingDate: z.string().date().optional().nullable(),
   areaAcres: z.number().finite().positive().max(100000).optional().nullable(),
   variety: z.string().trim().max(80).optional().nullable(),
   soilTexture: z.string().trim().max(40).optional().nullable(),
@@ -88,7 +89,8 @@ async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
 
 export async function POST(request: Request) {
   try {
-    const body: unknown = await request.json();
+    let body: unknown;
+    try { body = await request.json(); } catch { return NextResponse.json({error: "Invalid JSON request."}, {status: 400}); }
     const parsed = inputSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -98,7 +100,7 @@ export async function POST(request: Request) {
     }
 
     const scan = await runFarmScan(parsed.data);
-    const result = await addAiNarrative(scan);
+    const result = scan; // Keep the field bulletin deterministic and avoid transmitting field coordinates to an AI service.
     return NextResponse.json(result, {
       headers: {
         "Cache-Control": "no-store",
@@ -106,7 +108,7 @@ export async function POST(request: Request) {
       }
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "The scan could not be completed.";
+    const message = "The scan could not be completed. Please try again."
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
