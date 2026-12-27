@@ -636,7 +636,7 @@ export default function FarmMindApp() {
                 <Stat label="Soil nitrogen" value={numberText(scan.soil.nitrogen?.value??null,2)} detail={scan.soil.nitrogen?.unit??"Unavailable"} />
                 <Stat label="Soil pH" value={numberText(scan.soil.ph?.value??null,2)} detail={scan.soil.ph?.unit??"Unavailable"} />
                 <Stat label="Solar radiation" value={numberText(scan.solar.averageKwhM2Day,2)} detail="NASA POWER · kWh/m²/day" />
-                <Stat label="WaPOR relative moisture" value={numberText(scan.wapor.relativeSoilMoisturePercent,1,"%")} detail={scan.wapor.date ? "FAO WaPOR · 300 m · dekad " + dateText(scan.wapor.date) : "Unavailable"} />
+                <Stat label="WaPOR relative moisture" value={numberText(scan.wapor.relativeSoilMoisturePercent,1,"%")} detail={scan.wapor.date ? "FAO WaPOR · 300 m · normalized interval · " + dateText(scan.wapor.date) : "Unavailable"} />
               </div>
               <p className="score-disclaimer">These are provider-reported observations or model estimates in their original units. FarmMind does not combine them into an unvalidated crop-health, nutrient, drought or yield score.</p>
             </div>
