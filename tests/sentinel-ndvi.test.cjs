@@ -23,7 +23,7 @@ test("UTM projection rejects the wrong zone and unsupported latitudes",()=>{
  assert.equal(wgs84ToUtm(-81,71.47,32742),null);
 });
 test("NDVI uses reflectance and safely rejects invalid denominators",()=>{
- assert.equal(calculateNdvi(0.1,0.3),0.5);
+ assert.ok(Math.abs(calculateNdvi(0.1,0.3)-0.5)<1e-12);
  assert.equal(calculateNdvi(0.2,0.2),0);
  assert.equal(calculateNdvi(0,0),null);
  assert.equal(calculateNdvi(-0.1,0.3),null);
