@@ -1,3 +1,4 @@
+import { getSoilCoverage } from "@/lib/soil-coverage";
 export type SourceStatus = {
   id: "ndvi" | "weather" | "soil" | "solar";
   name: string;
@@ -409,7 +410,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
   }
 }
 
-async function getSoil(latitude: number, longitude: number): Promise<SoilResult> {
+async function getSoilRest(latitude: number, longitude: number): Promise<SoilResult> {
   const params = new URLSearchParams({
     lon: String(longitude),
     lat: String(latitude),
@@ -429,7 +430,7 @@ async function getSoil(latitude: number, longitude: number): Promise<SoilResult>
           depths?: Array<{ values?: { mean?: number | null } }>;
         }>;
       };
-    }>(SOIL_URL + "?" + params.toString(), 18_000);
+    }>(SOIL_URL + "?" + params.toString(), 6_000);
 
     const mapped: Record<string, SoilValue | null> = {};
     for (const layer of data.properties?.layers ?? []) {
@@ -479,6 +480,16 @@ async function getSoil(latitude: number, longitude: number): Promise<SoilResult>
       )
     };
   }
+}
+
+async function getSoil(latitude: number, longitude: number): Promise<SoilResult> {
+  // Use the recommended official WCS service while ISRIC's beta REST API is paused.
+  const soil = await getSoilCoverage(latitude, longitude);
+  const count = Object.values(soil).filter(value=>value!==null).length;
+  if (count > 0) return {soil, status:sourceStatus("soil","ISRIC SoilGrids",count===5?"available":"partial",count+" of 5 topsoil properties from official SoilGrids WCS raster cells (0–5 cm); modelled soil, not laboratory measurements.",null,"https://docs.isric.org/globaldata/soilgrids/wcs.html")};
+  const fallback = await getSoilRest(latitude,longitude);
+  if (fallback.status.status !== "unavailable") return fallback;
+  return {soil,status:sourceStatus("soil","ISRIC SoilGrids","unavailable","Neither the official WCS raster service nor the REST service returned usable soil values. No substitute measurements are inserted.",null,"https://docs.isric.org/globaldata/soilgrids/")};
 }
 
 async function getSolar(latitude: number, longitude: number): Promise<SolarResult> {
