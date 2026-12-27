@@ -61,6 +61,7 @@ export type FarmScan = {
     endDate: string | null;
     daysUsed: number;
   };
+  climateHistory: Array<{date:string;meanC:number|null;maxC:number|null;minC:number|null;rainMm:number|null;humidityPct:number|null;windMps:number|null;solarKwhM2Day:number|null}>;
   scores: {
     farmHealth: number | null;
     coverage: number;
@@ -129,6 +130,7 @@ type SoilResult = {
 
 type SolarResult = {
   solar: FarmScan["solar"];
+  history: FarmScan["climateHistory"];
   status: SourceStatus;
 };
 
@@ -482,53 +484,63 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
   const end = new Date(now.getTime() - 3 * DAY);
   const start = new Date(end.getTime() - 30 * DAY);
   const params = new URLSearchParams({
-    parameters: "ALLSKY_SFC_SW_DWN",
+    parameters: "T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,RH2M,WS2M,ALLSKY_SFC_SW_DWN",
     community: "AG",
     longitude: String(longitude),
     latitude: String(latitude),
     start: ymd(start).replaceAll("-", ""),
     end: ymd(end).replaceAll("-", ""),
+    "time-standard":"UTC",
     format: "JSON"
   });
+  const empty = {averageKwhM2Day:null,startDate:null,endDate:null,daysUsed:0};
   try {
     const data = await fetchJson<{
-      properties?: { parameter?: { ALLSKY_SFC_SW_DWN?: Record<string, number> } };
-    }>(POWER_URL + "?" + params.toString(), 15_000);
-    const values = Object.entries(data.properties?.parameter?.ALLSKY_SFC_SW_DWN ?? {})
-      .map(([date, value]) => ({ date, value: finite(value) }))
-      .filter((entry): entry is { date: string; value: number } => entry.value !== null && entry.value > 0);
-    const average = values.length
-      ? Number((values.reduce((sum, entry) => sum + entry.value, 0) / values.length).toFixed(2))
-      : null;
-    return {
-      solar: {
-        averageKwhM2Day: average,
-        startDate: values.length ? values[0].date : null,
-        endDate: values.length ? values[values.length - 1].date : null,
-        daysUsed: values.length
-      },
-      status: sourceStatus(
-        "solar",
-        "NASA POWER solar",
-        average === null ? "unavailable" : "available",
-        average === null
-          ? "NASA POWER returned no valid daily solar-radiation values for this period."
-          : "Mean daily all-sky shortwave radiation calculated from " + values.length + " valid NASA POWER observations.",
-        values.length ? values[values.length - 1].date : null,
-        "https://power.larc.nasa.gov/"
-      )
+      properties?: { parameter?: Record<string,Record<string,number>> };
+    }>(POWER_URL + "?" + params.toString(), 15_000, 21_600);
+    const values = data.properties?.parameter ?? {};
+    const inRange = (key:string,min:number,max:number) => {
+      const raw = values[key] ?? {};
+      return (date:string):number|null => {
+        const value = finite(raw[date]);
+        return value !== null && value >= min && value <= max ? value : null;
+      };
     };
-  } catch (error) {
+    const getMean=inRange("T2M",-80,65), getMax=inRange("T2M_MAX",-80,70), getMin=inRange("T2M_MIN",-90,65);
+    const getRain=inRange("PRECTOTCORR",0,2000), getHumidity=inRange("RH2M",0,100);
+    const getWind=inRange("WS2M",0,100), getSolar=inRange("ALLSKY_SFC_SW_DWN",0,60);
+    const dateSet = new Set<string>([
+      ...Object.keys(values.T2M ?? {}), ...Object.keys(values.T2M_MAX ?? {}),
+      ...Object.keys(values.PRECTOTCORR ?? {}), ...Object.keys(values.ALLSKY_SFC_SW_DWN ?? {})
+    ]);
+    const dates = [...dateSet].filter(date=>/^\d{8}$/.test(date)).sort();
+    const history = dates.map(date=>({
+      date:date.slice(0,4)+"-"+date.slice(4,6)+"-"+date.slice(6,8),
+      meanC:getMean(date),maxC:getMax(date),minC:getMin(date),rainMm:getRain(date),
+      humidityPct:getHumidity(date),windMps:getWind(date),solarKwhM2Day:getSolar(date)
+    })).filter(row=>Object.values(row).slice(1).some(value=>value!==null));
+    const solarValues=history.map(row=>row.solarKwhM2Day).filter((value):value is number=>value!==null);
+    const average=solarValues.length?Number((solarValues.reduce((sum,value)=>sum+value,0)/solarValues.length).toFixed(2)):null;
+    const count=history.reduce((sum,row)=>sum+Object.values(row).slice(1).filter(value=>value!==null).length,0);
+    const status:SourceStatus["status"]=count>=history.length*4?"available":count>0?"partial":"unavailable";
+    const solar={
+      averageKwhM2Day:average,
+      startDate:solarValues.length?history.find(row=>row.solarKwhM2Day!==null)?.date??null:null,
+      endDate:solarValues.length?[...history].reverse().find(row=>row.solarKwhM2Day!==null)?.date??null:null,
+      daysUsed:solarValues.length
+    };
     return {
-      solar: { averageKwhM2Day: null, startDate: null, endDate: null, daysUsed: 0 },
-      status: sourceStatus(
-        "solar",
-        "NASA POWER solar",
-        "unavailable",
-        error instanceof Error ? error.message : "NASA POWER could not be reached.",
-        null,
-        "https://power.larc.nasa.gov/"
-      )
+      solar,history,
+      status:sourceStatus("solar","NASA POWER agroclimatology",status,
+        status==="unavailable"?"NASA POWER returned no valid daily agroclimatology values for this date window."
+          :"Daily grid-cell observations returned for "+history.length+" dates. Includes temperature, rainfall, humidity, wind and solar radiation; recent near-real-time values may be revised. Not a weather-station record.",
+        history.length?history[history.length-1].date:null,"https://power.larc.nasa.gov/")
+    };
+  } catch(error) {
+    return {
+      solar:empty,history:[],
+      status:sourceStatus("solar","NASA POWER agroclimatology","unavailable",
+        error instanceof Error?error.message:"NASA POWER could not be reached.",null,"https://power.larc.nasa.gov/")
     };
   }
 }
@@ -725,6 +737,7 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
     },
     soil: soil.soil,
     solar: solar.solar,
+    climateHistory: solar.history,
     scores,
     risks,
     bulletin: buildBulletin(ndvi, weather, soil, scores),
