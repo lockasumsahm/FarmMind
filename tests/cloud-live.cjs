@@ -1,0 +1,28 @@
+const assert=require("node:assert/strict");
+const base=process.env.BASE_URL||"http://127.0.0.1:3000";
+async function main(){
+ const response=await fetch(base+"/api/account-config");
+ assert.equal(response.status,200);
+ const config=await response.json();
+ assert.equal(config.configured,true);
+ assert.ok(config.key.startsWith("sb_publishable_"));
+ assert.ok(config.url.startsWith("https://"));
+ const anonymous=await fetch(config.url+"/rest/v1/farmmind_records?select=id",{headers:{apikey:config.key},signal:AbortSignal.timeout(12000)});
+ assert.ok([401,403].includes(anonymous.status),"Anonymous access must be rejected, got "+anonymous.status);
+ console.log("CLOUD SECURITY PASS: public configuration resolves and anonymous data access is denied.");
+ const {chromium}=require("playwright");
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto(base+"/#workspace",{waitUntil:"domcontentloaded"});
+  const section=page.locator("#workspace");
+  await section.getByRole("heading",{name:"Sign in to FarmMind"}).waitFor({timeout:20000});
+  await section.getByRole("button",{name:"Create an account"}).click();
+  await section.getByRole("heading",{name:"Create your account"}).waitFor();
+  await section.getByRole("button",{name:"Back to sign in"}).click();
+  await section.getByRole("button",{name:"Forgot password?"}).click();
+  await section.getByRole("heading",{name:"Reset your password"}).waitFor();
+  console.log("ACCOUNT UI PASS: sign-in, registration and password reset forms render and navigate.");
+ }finally{await browser.close();}
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

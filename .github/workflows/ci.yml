@@ -50,3 +50,4 @@ jobs:
             sleep 1
           done
           BASE_URL=http://127.0.0.1:3000 node tests/browser-smoke.cjs
+          BASE_URL=http://127.0.0.1:3000 node tests/cloud-live.cjs

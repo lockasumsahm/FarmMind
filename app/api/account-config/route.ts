@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
+import { cloudConfig } from "@/lib/cloud-config";
 export const dynamic="force-dynamic";
 export async function GET(){
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  return NextResponse.json(url&&key?{configured:true,url,key}:{configured:false},{headers:{"Cache-Control":"no-store"}});
+  const config=cloudConfig();
+  return NextResponse.json(config?{configured:true,...config}:{configured:false},{headers:{"Cache-Control":"no-store"}});
 }

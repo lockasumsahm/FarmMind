@@ -44,7 +44,7 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
           const id=next?.user.id??null;
           if(owner.current!==id){owner.current=id;setRecords([]);setLoaded(false);}
           setSession(next);
-          if(event==="PASSWORD_RECOVERY"){setMode("recovery");setMessage("Choose a new password.");}
+          if(event==="PASSWORD_RECOVERY"){setMode("recovery");setMessage("Choose a new password.");window.setTimeout(()=>document.getElementById("workspace")?.scrollIntoView({behavior:"smooth"}),100);}
           if(event==="SIGNED_OUT"){setMode("signin");setPassword("");}
         }).data.subscription;
       }).catch(()=>{if(active){setConfigured(false);setMessage("Account service could not be reached.");}});
