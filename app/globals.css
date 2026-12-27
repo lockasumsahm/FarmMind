@@ -1752,3 +1752,22 @@ button { color: inherit; }
 .power-history-row strong{font-size:12px;font-variant-numeric:tabular-nums}
 .power-history-row span{color:var(--ink-soft)}
 @media(max-width:640px){.power-history-row{grid-template-columns:1fr .6fr 1fr;row-gap:4px}.power-history-row span:nth-last-child(-n+2){display:none}}
+
+
+/* Pakistan wholesale-market price panel */
+.mandi-prices{margin-top:18px}
+.mandi-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--rule);font-size:12px;color:var(--ink-soft)}
+.mandi-meta strong{font-weight:600;color:var(--ink)}
+.mandi-table{display:grid}
+.mandi-row{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.mandi-row>div{display:grid;gap:4px;min-width:0}
+.mandi-row>div strong{font-size:13px;overflow-wrap:anywhere}
+.mandi-row>div small,.mandi-row>strong small{font-size:10px;color:var(--ink-soft);font-weight:400}
+.mandi-row>strong{display:grid;justify-items:end;gap:3px;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+.mandi-state{display:flex;align-items:center;gap:9px;padding:16px 0;color:var(--ink-soft);font-size:13px;line-height:1.5}
+.mandi-error{color:var(--danger,#9d493c)}
+.mandi-setup{padding:15px 0;color:var(--ink-soft);font-size:13px;line-height:1.6}
+.mandi-setup p{margin:0 0 12px}
+.mandi-links{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+.mandi-links a{display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:560px){.mandi-meta{display:grid;gap:5px}.mandi-row{gap:10px}}
