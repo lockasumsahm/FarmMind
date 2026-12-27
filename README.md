@@ -70,7 +70,7 @@ Never put a secret in a client-side variable, source file, commit, or public rep
 
 ## Run locally
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 20.9 or newer.
 2. Install dependencies with **npm install**.
 3. Copy **.env.example** to **.env.local** if you want optional AI wording.
 4. Start the development server with **npm run dev**.
