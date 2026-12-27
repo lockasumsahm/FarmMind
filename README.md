@@ -79,6 +79,13 @@ The field brief can combine the crop profile with the selected place, planting d
 
 The crop knowledge references include the [Punjab Agriculture Department crop production pages](https://agripunjab.gov.pk/crop-production), its [crop reporting categories](https://agripunjab.gov.pk/crs-crop-details), the [FAO crop-water guide](https://www.fao.org/4/s2022e/s2022e07.htm), and an [IWMI Indus Basin crop-coefficient study](https://www.ofwm.agripunjab.gov.pk/system/files/Spatial%20Distribution%20of%20Reference%20ET%20in%20the%20Indus%20Basin%20-%20IMWI%20WP-24.pdf). District, variety, irrigation system and current official advisories take priority over broad reference information.
 
+## Field planning tools
+
+- Draw a field boundary on the optional OpenStreetMap editor or enter surveyed corner coordinates. The application estimates area and perimeter locally, rejects invalid or self-crossing polygons, and supports local save/load and GeoJSON export. It does not establish legal property boundaries or perform polygon-level satellite analysis.
+- The water outlook uses available seven-day reference evapotranspiration, a user-entered crop coefficient, and optional effective rainfall. It reports a scenario rather than a prescribed irrigation amount. Missing inputs remain unavailable. See [FAO-56](https://www.fao.org/4/x0490e/x0490e0b.htm).
+- Official Punjab crop advisory and agricultural market information links are provided. Live market prices are not ingested or fabricated.
+- Field planning calculation tests run in GitHub Actions before the production build.
+
 ## GPS and field photographs
 
 The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt, and browser geolocation generally requires HTTPS (or localhost). FarmMind uses the returned point for the requested scan and does not run continuous location tracking.
