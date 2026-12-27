@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Activity,
@@ -260,6 +260,11 @@ export default function FarmMindApp() {
   const [searchError, setSearchError] = useState("");
   const [error, setError] = useState("");
   const [scan, setScan] = useState<FarmScan | null>(null);
+  const signature = JSON.stringify([latitude,longitude,crop,plantingDate,areaAcres,variety,soilTexture,irrigationMethod]);
+  const currentSignature = useRef(signature);
+  currentSignature.current = signature;
+  const completedSignature = useRef("");
+  const visibleScan = scan && completedSignature.current === signature ? scan : null;
 
   const latitudeNumber = latitude.trim() === "" ? null : Number(latitude);
   const longitudeNumber = longitude.trim() === "" ? null : Number(longitude);
@@ -354,6 +359,7 @@ export default function FarmMindApp() {
   async function submitScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canScan || latitudeNumber === null || longitudeNumber === null) return;
+    const requestedSignature = signature;
     setScanning(true);
     setError("");
     setScan(null);
@@ -374,10 +380,12 @@ export default function FarmMindApp() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The scan could not be completed.");
+      if (currentSignature.current !== requestedSignature) return;
+      completedSignature.current = requestedSignature;
       setScan(data as FarmScan);
       window.setTimeout(() => document.getElementById("scan-report")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The scan could not be completed.");
+      if (currentSignature.current === requestedSignature) setError(err instanceof Error ? err.message : "The scan could not be completed.");
     } finally {
       setScanning(false);
     }
@@ -395,7 +403,7 @@ export default function FarmMindApp() {
           <a href="#field-evidence">Field evidence</a>
           <a href="#crop-library">Crop library</a>
           <a href="#method">Methodology</a>
-          <a href="#sources">Data sources</a>
+          <a href={visibleScan ? "#sources" : "#method"}>Data sources</a>
           <span className="live-indicator"><span /> PUBLIC DATA MODE</span>
         </nav>
       </header>
@@ -481,11 +489,11 @@ export default function FarmMindApp() {
               <div className="coordinate-grid">
                 <label>
                   <span className="field-label">LATITUDE</span>
-                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setScan(null); }} placeholder="30.19" required />
+                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setSelectedPlace(""); setScan(null); }} placeholder="30.19" required />
                 </label>
                 <label>
                   <span className="field-label">LONGITUDE</span>
-                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setScan(null); }} placeholder="71.47" required />
+                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setSelectedPlace(""); setScan(null); }} placeholder="71.47" required />
                 </label>
               </div>
               {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −60° to 60°.</p> : null}
@@ -617,7 +625,7 @@ export default function FarmMindApp() {
           </section>
         ) : null}
 
-        {scan ? (
+        {visibleScan && scan ? (
           <section className="report-section" id="scan-report">
             <div className="report-topline">
               <div><div className="eyebrow"><span>04</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
