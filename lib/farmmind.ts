@@ -1,4 +1,5 @@
 import { getSoilCoverage } from "@/lib/soil-coverage";
+import { qualityScreenModisNdvi, type ModisSubsetRow } from "@/lib/modis-quality";
 export type SourceStatus = {
   id: "ndvi" | "weather" | "soil" | "solar";
   name: string;
@@ -188,63 +189,47 @@ function sourceStatus(
 async function getNdvi(latitude: number, longitude: number): Promise<NdviResult> {
   const now = new Date();
   const start = new Date(now.getTime() - 96 * DAY);
-  const params = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
-    startDate: modisDate(start),
-    endDate: modisDate(now),
-    kmAboveBelow: "0",
-    kmLeftRight: "0",
-    band: "250m_16_days_NDVI"
-  });
+  const datesUrl = MODIS_URL.replace(/\/subset$/, "/dates") + "?" + new URLSearchParams({
+    latitude: String(latitude), longitude: String(longitude)
+  }).toString();
   try {
-    const dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(
-      MODIS_URL.replace(/\/subset$/, "/dates") + "?" + new URLSearchParams({ latitude: String(latitude), longitude: String(longitude) }).toString(), 8000
-    );
-    const available = (dates.dates ?? []).filter(row => typeof row.modis_date === "string" && /^A\d{7}$/.test(row.modis_date) && typeof row.calendar_date === "string" && row.calendar_date >= ymd(start) && row.calendar_date <= ymd(now)).sort((a,b) => a.calendar_date!.localeCompare(b.calendar_date!)).slice(-10);
-    if (!available.length) return { series: [], status: sourceStatus("ndvi", "NASA MODIS NDVI", "unavailable", "No published MODIS acquisition dates in the selected period.", null, "https://modis.ornl.gov/") };
-    params.set("startDate", available[0].modis_date!);
-    params.set("endDate", available[available.length-1].modis_date!);
-    const data = await fetchJson<{
-      scale?: number | string;
-      subset?: Array<{ calendar_date?: string; data?: Array<number | string | null> }>;
-    }>(MODIS_URL + "?" + params.toString(), 15_000);
-    const suppliedScale = typeof data.scale === "string" && data.scale.trim() ? Number(data.scale) : data.scale;
-    const scale = typeof suppliedScale === "number" && Number.isFinite(suppliedScale) && suppliedScale > 0 ? suppliedScale : 0.0001;
-    const series = (data.subset ?? [])
-      .map((row) => {
-        const sample = Array.isArray(row.data) ? row.data[0] : null;
-        const raw = typeof sample === "number" || (typeof sample === "string" && sample.trim() !== "") ? Number(sample) : NaN;
-        const ndvi = raw * scale;
-        return { date: String(row.calendar_date ?? ""), ndvi };
-      })
-      .filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date) && Number.isFinite(row.ndvi) && row.ndvi >= -0.2 && row.ndvi <= 1)
-      .sort((a, b) => a.date.localeCompare(b.date));
-    const latest = series.length ? series[series.length - 1].date : null;
+    const dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(datesUrl, 8_000);
+    const available = (dates.dates ?? [])
+      .filter(row => typeof row.modis_date === "string" && /^A\d{7}$/.test(row.modis_date)
+        && typeof row.calendar_date === "string" && row.calendar_date >= ymd(start) && row.calendar_date <= ymd(now))
+      .sort((a,b) => a.calendar_date!.localeCompare(b.calendar_date!))
+      .slice(-10);
+    if (!available.length) {
+      return {series:[],status:sourceStatus("ndvi","NASA MODIS NDVI","unavailable","No published MODIS acquisition dates in the selected 96-day window.",null,"https://modis.ornl.gov/")};
+    }
+    const common = {
+      latitude:String(latitude), longitude:String(longitude),
+      startDate:available[0].modis_date!, endDate:available[available.length-1].modis_date!,
+      kmAboveBelow:"0", kmLeftRight:"0"
+    };
+    const ndviParams = new URLSearchParams({...common,band:"250m_16_days_NDVI"});
+    const qaParams = new URLSearchParams({...common,band:"250m_16_days_pixel_reliability"});
+    const [ndviData,qaData] = await Promise.all([
+      fetchJson<{scale?:number|string;subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+ndviParams.toString(),15_000),
+      fetchJson<{subset?:ModisSubsetRow[]}>(MODIS_URL+"?"+qaParams.toString(),15_000)
+    ]);
+    const parsedScale = typeof ndviData.scale === "string" && ndviData.scale.trim() ? Number(ndviData.scale) : ndviData.scale;
+    // MOD13Q1.061 specifies a 0.0001 NDVI scale factor.
+    const scale = typeof parsedScale === "number" && Number.isFinite(parsedScale) && parsedScale > 0 ? parsedScale : 0.0001;
+    const screened = qualityScreenModisNdvi(ndviData.subset ?? [],qaData.subset ?? [],scale);
+    const series = screened.series;
+    const latest = series.length ? series[series.length-1].date : null;
+    const detail = series.length
+      ? series.length+" good-quality 250 m, 16-day MOD13Q1 observations returned. Pixel-reliability classes other than 0 were excluded; "+screened.rejected+" poor/invalid samples rejected and "+screened.missingQuality+" samples omitted because quality metadata was missing."
+      : "No good-quality MODIS pixel was available. Cloudy, marginal, snow/ice, invalid and missing-quality samples are not used.";
     return {
       series,
-      status: sourceStatus(
-        "ndvi",
-        "NASA MODIS NDVI",
-        series.length ? "available" : "unavailable",
-        series.length
-          ? series.length + " range-checked (not quality-screened) 250 m, 16-day composites returned for the requested 96-day window."
-          : "NASA returned no valid NDVI pixels for this coordinate and date window. No vegetation score will be estimated.",
-        latest,
-        "https://modis.ornl.gov/"
-      )
+      status:sourceStatus("ndvi","NASA MODIS NDVI",series.length?"available":"unavailable",detail,latest,"https://modis.ornl.gov/")
     };
   } catch (error) {
     return {
-      series: [],
-      status: sourceStatus(
-        "ndvi",
-        "NASA MODIS NDVI",
-        "unavailable",
-        error instanceof Error ? error.message : "NASA MODIS could not be reached.",
-        null,
-        "https://modis.ornl.gov/"
-      )
+      series:[],
+      status:sourceStatus("ndvi","NASA MODIS NDVI","unavailable",error instanceof Error?error.message:"NASA MODIS NDVI or its quality band could not be reached. No unfiltered values are substituted.",null,"https://modis.ornl.gov/")
     };
   }
 }
