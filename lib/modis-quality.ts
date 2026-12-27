@@ -1,4 +1,4 @@
-export type ModisSubsetRow = { calendar_date?: string; data?: Array<number | string | null> };
+export type ModisSubsetRow = { calendar_date?: string; band?:string; data?: Array<number | string | null> };
 
 function sampleNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
