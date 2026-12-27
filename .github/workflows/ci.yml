@@ -23,20 +23,10 @@ jobs:
         run: npm install
       - name: TypeScript verification
         run: npm run typecheck
-      - name: Check cloud storage helpers
-        run: node --test tests/cloud-records.test.cjs
-      - name: Run 30-point public-readiness audit
-        run: node --test tests/public-readiness.test.cjs
+      - name: Run unit and public-readiness suites
+        run: npm test
       - name: Discover Sentinel-2 point-sampling assets
         run: node tests/sentinel-ndvi-discovery.cjs
-      - name: Test API request security
-        run: node --test tests/http-security.test.cjs
-      - name: Test field planning calculations
-        run: node --test tests/field-planning.test.cjs
-      - name: Test Sentinel-2 point sampling math
-        run: node --test tests/sentinel-ndvi.test.cjs
-      - name: Test MODIS quality screening
-        run: node --test tests/modis-quality.test.cjs
       - name: Build application
         env:
           NEXT_PUBLIC_ENABLE_AUTH_EMAILS: "true"

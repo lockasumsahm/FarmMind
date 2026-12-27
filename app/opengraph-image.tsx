@@ -18,7 +18,7 @@ export default function OpenGraphImage() {
           FARMMIND <span style={{ color: "#81877d", fontSize: "12px", letterSpacing: "3px" }}>FIELD INTELLIGENCE</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "830px" }}>
-          <div style={{ fontSize: "82px", lineHeight: .92, letterSpacing: "-4px" }}>Read the field.<br /><span style={{ color: "#56734b", fontStyle: "italic" }}>Know what changed.</span></div>
+          <div style={{ display: "flex", flexDirection: "column", fontSize: "82px", lineHeight: .92, letterSpacing: "-4px" }}>Read the field.<br /><span style={{ color: "#56734b", fontStyle: "italic" }}>Know what changed.</span></div>
           <div style={{ maxWidth: "700px", fontFamily: "Arial, sans-serif", fontSize: "22px", lineHeight: 1.5, color: "#59645a" }}>Satellite, weather, soil and crop information — with clear sources and no invented measurements.</div>
         </div>
         <div style={{ display: "flex", gap: "12px" }}>

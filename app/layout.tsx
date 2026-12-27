@@ -20,14 +20,13 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "FarmMind",
     locale: "en_PK",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "FarmMind field intelligence" }],
-    ...(siteUrl ? { url: siteUrl.toString() } : {})
+    ...(siteUrl ? { images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "FarmMind field intelligence" }], url: siteUrl.toString() } : {})
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: ["/opengraph-image"]
+    ...(siteUrl ? { images: ["/opengraph-image"] } : {})
   },
   robots: {
     index: true,

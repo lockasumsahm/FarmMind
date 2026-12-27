@@ -59,7 +59,10 @@ async function main(){
  // Block nonessential external presentation assets, not the live server data integrations.
  await page.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===new URL(base).origin?route.continue():route.abort();});
  try{
- await page.goto(base,{waitUntil:"domcontentloaded"});await page.locator("#crop-select").waitFor();
+ const mainResponse=await page.goto(base,{waitUntil:"domcontentloaded"});assert.match(mainResponse.headers()["content-security-policy"]||"",/default-src/);assert.ok(mainResponse.headers()["strict-transport-security"]);
+  const privacyResponse=await fetch(base+"/privacy");assert.equal(privacyResponse.status,200);const termsResponse=await fetch(base+"/terms");assert.equal(termsResponse.status,200);const robotsResponse=await fetch(base+"/robots.txt");assert.equal(robotsResponse.status,200);const sitemapResponse=await fetch(base+"/sitemap.xml");assert.equal(sitemapResponse.status,200);const socialCard=await fetch(base+"/opengraph-image");assert.equal(socialCard.status,200);assert.match(socialCard.headers().get("content-type")||"",/image\/png/);
+  await page.getByRole("button",{name:"Open navigation"}).click();assert.equal(await page.locator("#primary-navigation").isVisible(),true);await page.locator("#primary-navigation").getByRole("link",{name:"Crop library"}).click();assert.equal(new URL(page.url()).hash,"#crop-library");assert.equal(await page.getByRole("button",{name:"Open navigation"}).getAttribute("aria-expanded"),"false");
+  await page.goto(base,{waitUntil:"domcontentloaded"});await page.locator("#crop-select").waitFor();
  await page.getByRole("button",{name:"Use my current location"}).click();
  await page.getByPlaceholder("30.19").waitFor();
  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('input[placeholder="30.19"]').value)-30.19)<0.000001);
