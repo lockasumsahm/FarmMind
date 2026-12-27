@@ -23,7 +23,7 @@ const aiSchema = z.object({
 
 async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return scan;
+  if (!apiKey) return { ...scan, aiStatus: "not-configured" };
 
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -39,11 +39,12 @@ async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
         messages: [
           {
             role: "system",
-            content: "You are an agricultural data analyst. Rewrite the supplied measured signals into concise, cautious field language. Use only facts present in the supplied JSON. Never invent measurements, dates, causes, pest sightings, soil test results, yield estimates, fertilizer rates, pesticide advice, or certainty. If a source is unavailable, say so. Distinguish modelled estimates from field measurements. Return JSON only with headline, diagnosis, actionsToday, actionsThisWeek, yieldNote. Recommendations must be low-risk observations or checks, not chemical prescriptions."
+            content: "You are an agricultural data editor. You may only paraphrase the supplied baseline bulletin; do not add facts, measurements, dates, causes, risks, pest sightings, soil test results, yield estimates, fertilizer rates, pesticide advice, or new actions. Preserve every caveat and uncertainty. Do not strengthen the certainty of any statement. Return JSON only with headline, diagnosis, actionsToday, actionsThisWeek, yieldNote. Keep the same number of actions as the baseline and only rewrite their wording."
           },
           {
             role: "user",
-            content: "Prepare a field bulletin from this verified scan payload. Keep every numeric claim exactly grounded in the payload. If evidence is insufficient, say so. Payload: " + JSON.stringify({
+            content: "Carefully rewrite this baseline bulletin without adding any information. The telemetry is supplied only so you can preserve the meaning of the baseline. Payload: " + JSON.stringify({
+              baseline_bulletin: scan.bulletin,
               input: scan.input,
               vegetation: scan.vegetation,
               weather: scan.weather,
@@ -60,18 +61,19 @@ async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
       cache: "no-store"
     });
 
-    if (!response.ok) return scan;
+    if (!response.ok) return { ...scan, aiStatus: "unavailable" };
     const data = await response.json() as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const raw = data.choices?.[0]?.message?.content;
-    if (!raw) return scan;
+    if (!raw) return { ...scan, aiStatus: "unavailable" };
 
     const parsed = aiSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return scan;
+    if (!parsed.success) return { ...scan, aiStatus: "unavailable" };
 
     return {
       ...scan,
+      aiStatus: "used",
       bulletin: {
         headline: parsed.data.headline,
         diagnosis: parsed.data.diagnosis,
@@ -82,7 +84,7 @@ async function addAiNarrative(scan: FarmScan): Promise<FarmScan> {
       }
     };
   } catch {
-    return scan;
+    return { ...scan, aiStatus: "unavailable" };
   }
 }
 
