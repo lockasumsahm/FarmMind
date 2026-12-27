@@ -34,6 +34,7 @@ import type { FarmScan, SourceStatus } from "@/lib/farmmind";
 import FarmCompanion from "@/components/farm-companion";
 import { BoundaryPlanner, WaterPlanner, FarmResources } from "@/components/field-planning";
 import { CropIntelligence, CropLibrary } from "@/components/crop-intelligence";
+import { MandiPrices } from "@/components/mandi-prices";
 
 type Place = {
   id?: number;
@@ -633,6 +634,7 @@ export default function FarmMindApp() {
             />
 
             <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} waporFraction={scan.wapor.relativeSoilMoistureFraction} waporDate={scan.wapor.date} />
+            {selectedPlace.toLowerCase().includes("pakistan") ? <MandiPrices crop={scan.input.crop} market={selectedPlace.split(",")[0].trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")} /> : null}
             <div className="score-section">
               <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Measurements, not invented scores.</h3></div><span className="method-note">Original units · source-linked</span></div>
               <div className="score-grid signal-summary-grid">
