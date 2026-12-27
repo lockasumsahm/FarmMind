@@ -21,8 +21,10 @@ async function main(){
   console.log("NASA POWER HISTORY DATES",scan.climateHistory.map(d=>d.date));assert.ok(scan.climateHistory.every(d=>typeof d.date==="string"&&d.date.length===10&&!Number.isNaN(Date.parse(d.date+"T00:00:00Z"))));
   assert.ok(scan.climateHistory.every(d=>[d.meanC,d.maxC,d.minC].every(v=>v===null||(Number.isFinite(v)&&v>=-90&&v<=70))));
  }
- if(scan.sources.find(s=>s.id==="ndvi").status==="available"){
-  assert.match(scan.sources.find(s=>s.id==="ndvi").detail,/good-quality.*pixel-reliability/i);
+ const ndviSource=scan.sources.find(s=>s.id==="ndvi");
+ if(ndviSource.status!=="unavailable"){
+  if(ndviSource.name.includes("Sentinel-2"))assert.match(ndviSource.detail,/clear-pixel Sentinel-2.*10 m.*Sen2Cor/i);
+  else assert.match(ndviSource.detail,/good-quality.*pixel-reliability/i);
   assert.ok(scan.vegetation.series.every(v=>Number.isFinite(v.ndvi)&&v.ndvi>=-0.2&&v.ndvi<=1));
  }
  for(const source of scan.sources){assert.ok(["available","partial","unavailable"].includes(source.status));console.log("LIVE SOURCE",source.id,source.status,source.detail);}
