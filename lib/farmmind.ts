@@ -27,6 +27,7 @@ export type FarmScan = {
     variety: string | null;
     soilTexture: string | null;
     irrigationMethod: string | null;
+    boundary: Array<{lat:number;lon:number}> | null;
   };
   vegetation: {
     latest: number | null;
@@ -87,6 +88,7 @@ type Input = {
   variety?: string | null;
   soilTexture?: string | null;
   irrigationMethod?: string | null;
+  boundary?: Array<{lat:number;lon:number}> | null;
 };
 
 type NdviResult = {
@@ -232,8 +234,8 @@ async function getModisNdvi(latitude: number, longitude: number): Promise<NdviRe
 }
 
 
-async function getNdvi(latitude:number,longitude:number):Promise<NdviResult> {
-  const sentinel=await getSentinelNdvi(latitude,longitude);
+async function getNdvi(latitude:number,longitude:number,boundary?:Array<{lat:number;lon:number}>|null):Promise<NdviResult> {
+  const sentinel=await getSentinelNdvi(latitude,longitude,boundary);
   if(sentinel.series.length){
     return {
       series:sentinel.series,
@@ -658,7 +660,7 @@ function buildBulletin(
 
 export async function runFarmScan(input: Input): Promise<FarmScan> {
   const [ndvi, weather, soil, solar, wapor] = await Promise.all([
-    getNdvi(input.latitude, input.longitude),
+    getNdvi(input.latitude, input.longitude,input.boundary),
     getWeather(input.latitude, input.longitude),
     getSoil(input.latitude, input.longitude),
     getSolar(input.latitude, input.longitude),
@@ -686,7 +688,8 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
       areaAcres: input.areaAcres ?? null,
       variety: input.variety?.trim() || null,
       soilTexture: input.soilTexture || null,
-      irrigationMethod: input.irrigationMethod || null
+      irrigationMethod: input.irrigationMethod || null,
+      boundary: input.boundary && input.boundary.length>=3 ? input.boundary : null
     },
     vegetation: {
       latest: latest?.ndvi ?? null,
