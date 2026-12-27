@@ -197,18 +197,27 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
     band: "250m_16_days_NDVI"
   });
   try {
+    const dates = await fetchJson<{ dates?: Array<{ modis_date?: string; calendar_date?: string }> }>(
+      MODIS_URL.replace(/\/subset$/, "/dates") + "?" + new URLSearchParams({ latitude: String(latitude), longitude: String(longitude) }).toString(), 8000
+    );
+    const available = (dates.dates ?? []).filter(row => typeof row.modis_date === "string" && /^A\d{7}$/.test(row.modis_date) && typeof row.calendar_date === "string" && row.calendar_date >= ymd(start) && row.calendar_date <= ymd(now)).sort((a,b) => a.calendar_date!.localeCompare(b.calendar_date!)).slice(-10);
+    if (!available.length) return { series: [], status: sourceStatus("ndvi", "NASA MODIS NDVI", "unavailable", "No published MODIS acquisition dates in the selected period.", null, "https://modis.ornl.gov/") };
+    params.set("startDate", available[0].modis_date!);
+    params.set("endDate", available[available.length-1].modis_date!);
     const data = await fetchJson<{
-      scale?: number;
-      subset?: Array<{ calendar_date?: string; data?: Array<number | string> }>;
-    }>(MODIS_URL + "?" + params.toString(), 18_000);
-    const scale = finite(data.scale) ?? 0.0001;
+      scale?: number | string;
+      subset?: Array<{ calendar_date?: string; data?: Array<number | string | null> }>;
+    }>(MODIS_URL + "?" + params.toString(), 15_000);
+    const suppliedScale = typeof data.scale === "string" && data.scale.trim() ? Number(data.scale) : data.scale;
+    const scale = typeof suppliedScale === "number" && Number.isFinite(suppliedScale) && suppliedScale > 0 ? suppliedScale : 0.0001;
     const series = (data.subset ?? [])
       .map((row) => {
-        const raw = Array.isArray(row.data) ? Number(row.data[0]) : NaN;
+        const sample = Array.isArray(row.data) ? row.data[0] : null;
+        const raw = typeof sample === "number" || (typeof sample === "string" && sample.trim() !== "") ? Number(sample) : NaN;
         const ndvi = raw * scale;
         return { date: String(row.calendar_date ?? ""), ndvi };
       })
-      .filter((row) => row.date.length > 0 && Number.isFinite(row.ndvi) && row.ndvi >= -0.2 && row.ndvi <= 1)
+      .filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.date) && Number.isFinite(row.ndvi) && row.ndvi >= -0.2 && row.ndvi <= 1)
       .sort((a, b) => a.date.localeCompare(b.date));
     const latest = series.length ? series[series.length - 1].date : null;
     return {
@@ -218,7 +227,7 @@ async function getNdvi(latitude: number, longitude: number): Promise<NdviResult>
         "NASA MODIS NDVI",
         series.length ? "available" : "unavailable",
         series.length
-          ? series.length + " valid 250 m, 16-day composites returned for the requested 96-day window."
+          ? series.length + " range-checked (not quality-screened) 250 m, 16-day composites returned for the requested 96-day window."
           : "NASA returned no valid NDVI pixels for this coordinate and date window. No vegetation score will be estimated.",
         latest,
         "https://modis.ornl.gov/"
@@ -425,8 +434,8 @@ async function getSoil(latitude: number, longitude: number): Promise<SoilResult>
     const mapped: Record<string, SoilValue | null> = {};
     for (const layer of data.properties?.layers ?? []) {
       const raw = layer.depths?.[0]?.values?.mean;
-      const factor = finite(layer.unit_measure?.d_factor) || 1;
-      const value = raw === null || raw === undefined ? null : Number(raw) / factor;
+      const factor = finite(layer.unit_measure?.d_factor);
+      const value = typeof raw === "number" && Number.isFinite(raw) && factor !== null && factor > 0 ? raw / factor : null;
       mapped[String(layer.name)] = value !== null && Number.isFinite(value)
         ? {
             value,
