@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "FarmMind — Field intelligence, grounded in data",
   description: "Field-level agricultural intelligence built from public satellite, weather, soil and solar datasets. Missing data is shown, never invented.",
   applicationName: "FarmMind",
+  icons: { icon: "/favicon.svg" },
   metadataBase: process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL) : undefined,
   openGraph: {
     title: "FarmMind — Field intelligence, grounded in data",
