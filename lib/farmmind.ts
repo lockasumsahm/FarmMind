@@ -560,7 +560,7 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
     const solarValues=history.map(row=>row.solarKwhM2Day).filter((value):value is number=>value!==null);
     const average=solarValues.length?Number((solarValues.reduce((sum,value)=>sum+value,0)/solarValues.length).toFixed(2)):null;
     const count=history.reduce((sum,row)=>sum+Object.values(row).slice(1).filter(value=>value!==null).length,0);
-    const status:SourceStatus["status"]=count>=history.length*4?"available":count>0?"partial":"unavailable";
+    const status:SourceStatus["status"]=history.length>0&&count>=history.length*4?"available":count>0?"partial":"unavailable";
     const solar={
       averageKwhM2Day:average,
       startDate:solarValues.length?history.find(row=>row.solarKwhM2Day!==null)?.date??null:null,
@@ -605,7 +605,7 @@ function buildBulletin(
     : "The connected public feeds returned limited field observations";
 
   const facts: string[] = [];
-  if (latest) facts.push("The latest valid MODIS NDVI composite is " + latest.ndvi.toFixed(3) + " from " + latest.date + ".");
+  if (latest) facts.push( "The latest quality-screened NDVI from " + ndvi.status.name + " is " + latest.ndvi.toFixed(3) + " on " + latest.date + ".");
   if (weather.temperatureNowC !== null) facts.push("Open-Meteo reports " + weather.temperatureNowC.toFixed(1) + " °C at the latest current observation.");
   if (weather.temperatureMaxNext7dC !== null) facts.push("The forecast maximum over the next seven days is " + weather.temperatureMaxNext7dC.toFixed(1) + " °C.");
   if (weather.rainNext7dMm !== null) facts.push("Forecast precipitation over the next seven days totals " + weather.rainNext7dMm.toFixed(1) + " mm.");
@@ -632,7 +632,7 @@ function buildBulletin(
     actionsToday.push("Walk representative crop zones and compare canopy condition with the falling satellite vegetation index.");
   }
   if (!actionsToday.length) {
-    actionsToday.push("No threshold-based alert was triggered by the available feeds; use routine field scouting to verify crop conditions.");
+    actionsToday.push(latest||weather.status.status!=="unavailable"||soil.status.status!=="unavailable"||wapor.status.status!=="unavailable"?"No threshold-based alert was triggered by the available feeds; use routine field scouting to verify crop conditions.":"The available data cannot establish field conditions. Inspect your crop directly and try a new scan later.");
   }
 
   if (trend !== "unknown") {

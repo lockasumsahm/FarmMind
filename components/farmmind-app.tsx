@@ -34,6 +34,8 @@ import {
   X
 } from "lucide-react";
 import type { FarmScan, SourceStatus } from "@/lib/farmmind";
+import { parseScan,sameScanInput,readSession,signatureForScan,SESSION_KEY,MAX_AGE } from "@/lib/scan-session";
+import { measureBoundary } from "@/lib/field-planning";
 import FarmCompanion from "@/components/farm-companion";
 import CloudWorkspace from "@/components/cloud-workspace";
 import { BoundaryPlanner, WaterPlanner, FarmResources } from "@/components/field-planning";
@@ -245,11 +247,26 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   const [searchError, setSearchError] = useState("");
   const [error, setError] = useState("");
   const [scan, setScan] = useState<FarmScan | null>(null);
+  const [sessionReady,setSessionReady]=useState(false);
+  const [sessionNotice,setSessionNotice]=useState("");
+  const [restored,setRestored]=useState(false);
+  const [now,setNow]=useState(0);
+  useEffect(()=>{setNow(Date.now());const timer=window.setInterval(()=>setNow(Date.now()),60000);return ()=>window.clearInterval(timer);},[]);
   const signature = JSON.stringify([latitude,longitude,crop,plantingDate,areaAcres,variety,soilTexture,irrigationMethod,boundary]);
   const currentSignature = useRef(signature);
   currentSignature.current = signature;
   const completedSignature = useRef("");
-  const visibleScan = scan && completedSignature.current === signature ? scan : null;
+  const visibleScan = scan && completedSignature.current === signature && now-Date.parse(scan.generatedAt)<=MAX_AGE ? scan : null;
+  useEffect(()=>{
+    try{
+      const saved=readSession(sessionStorage.getItem(SESSION_KEY));
+      if(saved){const i=saved.scan.input;setLatitude(String(i.latitude));setLongitude(String(i.longitude));setCrop(i.crop);setPlantingDate(i.plantingDate??"");setAreaAcres(i.areaAcres===null?"":String(i.areaAcres));setVariety(i.variety??"");setSoilTexture(i.soilTexture??"");setIrrigationMethod(i.irrigationMethod??"");setBoundary(i.boundary??[]);setSelectedPlace(saved.place);setPlaceQuery(saved.place);setShowDetails(Boolean(i.plantingDate||i.areaAcres||i.variety||i.soilTexture||i.irrigationMethod));completedSignature.current=signatureForScan(saved.scan);setScan(saved.scan);setRestored(true);}
+      else sessionStorage.removeItem(SESSION_KEY);
+    }catch{setSessionNotice("Browser session storage is unavailable. Reports will not survive a refresh.");}
+    setSessionReady(true);
+  },[]);
+  useEffect(()=>{if(!sessionReady)return;try{if(visibleScan)sessionStorage.setItem(SESSION_KEY,JSON.stringify({version:1,place:selectedPlace,scan:visibleScan}));else sessionStorage.removeItem(SESSION_KEY);}catch{setSessionNotice("This report cannot be retained after a refresh on this browser.");}},[sessionReady,visibleScan,selectedPlace]);
+  function clearActiveField(){setScan(null);setLatitude("");setLongitude("");setCrop("");setBoundary([]);setSelectedPlace("");setPlaceQuery("");setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setRestored(false);setError("");try{sessionStorage.removeItem(SESSION_KEY);}catch{}router.push("/scan");}
 
   const latitudeNumber = latitude.trim() === "" ? null : Number(latitude);
   const longitudeNumber = longitude.trim() === "" ? null : Number(longitude);
@@ -261,7 +278,9 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     && latitudeNumber <= 60
     && longitudeNumber >= -180
     && longitudeNumber <= 180;
-  const canScan = coordinatesValid && crop.trim().length > 0 && !scanning;
+  const boundaryValid=boundary.length===0||Boolean(measureBoundary(boundary));
+  const canScan = sessionReady && coordinatesValid && crop.trim().length > 0 && boundaryValid && !scanning;
+  function clearFieldDetails(){setBoundary([]);setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setScan(null);setRestored(false);}
 
   const mapSrc = useMemo(() => {
     if (!coordinatesValid || latitudeNumber === null || longitudeNumber === null) return null;
@@ -292,7 +311,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
         }
         setLatitude(nextLatitude.toFixed(6));
         setLongitude(nextLongitude.toFixed(6));
-        setBoundary([]);
+        clearFieldDetails();
         setSelectedPlace("Current device location");
         setPlaceQuery("Current device location");
         setPlaces([]);
@@ -334,7 +353,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   function choosePlace(place: Place) {
     setLatitude(String(place.latitude));
     setLongitude(String(place.longitude));
-    setBoundary([]);
+    clearFieldDetails();
     setSelectedPlace([place.name, place.region].filter(Boolean).join(", "));
     setPlaceQuery([place.name, place.region].filter(Boolean).join(", "));
     setPlaces([]);
@@ -350,28 +369,22 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     setScanning(true);
     setError("");
     setScan(null);
+    setRestored(false);
+    const requestInput={latitude:latitudeNumber,longitude:longitudeNumber,crop,plantingDate:plantingDate||null,areaAcres:areaAcres.trim()?Number(areaAcres):null,variety:variety.trim()||null,soilTexture:soilTexture||null,irrigationMethod:irrigationMethod||null,boundary:boundary.length>=3?boundary:null};
     try {
       const response = await fetch("/api/scan", {
         signal: AbortSignal.timeout(55_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          latitude: latitudeNumber,
-          longitude: longitudeNumber,
-          crop,
-          plantingDate: plantingDate || null,
-          areaAcres: areaAcres.trim() ? Number(areaAcres) : null,
-          variety: variety.trim() || null,
-          soilTexture: soilTexture || null,
-          irrigationMethod: irrigationMethod || null,
-          boundary: boundary.length>=3 ? boundary : null
-        })
+        body: JSON.stringify(requestInput)
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The scan could not be completed.");
       if (currentSignature.current !== requestedSignature) return;
+      const validated=parseScan(data);
+      if(!validated||!sameScanInput(validated.input,requestInput))throw Error("The data response could not be verified for this field. Please try a new scan.");
       completedSignature.current = requestedSignature;
-      setScan(data as FarmScan);
+      setScan(validated);setNow(Date.now());
       if(currentPath.current==="/scan") router.push("/report");
     } catch (err) {
       if (currentSignature.current === requestedSignature) setError(err instanceof Error ? err.message : "The scan could not be completed.");
@@ -394,7 +407,9 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
             onSelectField={(field) => {
               setLatitude(field.latitude.toFixed(6));
               setLongitude(field.longitude.toFixed(6));
-              setBoundary([]);
+              let savedBoundary:Array<{lat:number;lon:number}>=[];
+              try{const stored=JSON.parse(localStorage.getItem("farmmind.boundary:"+field.latitude.toFixed(6)+","+field.longitude.toFixed(6))??"null");if(Array.isArray(stored)&&measureBoundary(stored))savedBoundary=stored;}catch{}
+              setBoundary(savedBoundary);
               setCrop(field.crop);
               setVariety(field.variety ?? "");
               setSoilTexture(field.soilTexture ?? "");
@@ -440,13 +455,13 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
           <div><Globe2 size={16} /><span>Coordinate-based analysis</span></div>
         </section>
 
-<section className="platform-home-tools"><div className="platform-intro"><span className="eyebrow">EXPLORE THE PLATFORM</span><h2>Your farm, one connected workspace.</h2><p>Choose a tool. Each page has its own purpose, and real field readings remain linked to their sources.</p></div><div className="platform-tool-grid">{navigation.slice(1).map(([href,title,description],index)=><Link className="platform-tool-card" href={href} key={href}><span className="eyebrow">{String(index+1).padStart(2,"0")} / FARM TOOL</span><h3>{title}</h3><p>{description}</p><ArrowRight size={19}/></Link>)}</div></section></>,
+<section className="platform-home-tools"><div className="platform-intro"><span className="eyebrow">START HERE / آغاز کریں</span><h2>Three simple steps to understand your field.</h2><p>No account is needed to get started. Choose a field, read the report, then record what you find.</p></div><div className="farmer-steps"><Link href="/scan"><span>01</span><strong>Find your field</strong><small lang="ur">اپنا کھیت منتخب کریں</small><p>Use GPS or search for your village. Pick your crop.</p><ArrowRight size={20}/></Link><Link href="/report"><span>02</span><strong>Read your report</strong><small lang="ur">اپنی رپورٹ دیکھیں</small><p>Check the weather, satellite and soil information, then review the suggested field checks.</p><ArrowRight size={20}/></Link><Link href="/crop-plan"><span>03</span><strong>Inspect and keep notes</strong><small lang="ur">معائنہ کریں اور نوٹس لکھیں</small><p>Use the crop guide and journal to record your observations.</p><ArrowRight size={20}/></Link></div><div className="platform-intro secondary-tools-heading"><span className="eyebrow">MORE FARM TOOLS</span><h2>Choose what you need.</h2></div><div className="platform-tool-grid">{navigation.slice(1).map(([href,title,description],index)=><Link className="platform-tool-card" href={href} key={href}><span className="eyebrow">{String(index+1).padStart(2,"0")} / FARM TOOL</span><h3>{title}</h3><p>{description}</p><ArrowRight size={19}/></Link>)}</div></section></>,
     "/scan": <><PageIntro title="Locate your field." description="Choose a location, draw an optional field boundary and enter your crop details."/>        <section className="workspace-section" id="scan">
           <div className="section-heading">
             <div>
               <div className="eyebrow"><span>02</span> THE FIELD</div>
-              <h2>Set your coordinates.</h2>
-              <p>Choose a place or enter the field centre. Then select the crop you want to assess.</p>
+              <h2>Find your farm.</h2>
+              <p>Choose a place or enter the field centre. Then select the crop. Drawing a boundary and entering extra crop details are optional.</p><p className="urdu-inline" lang="ur" dir="rtl">اپنے کھیت کی جگہ منتخب کریں، فصل چنیں اور اسکین چلائیں۔</p>
             </div>
             <div className="section-index">SCAN / INPUT</div>
           </div>
@@ -491,11 +506,11 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               <div className="coordinate-grid">
                 <label>
                   <span className="field-label">LATITUDE</span>
-                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setSelectedPlace(""); setBoundary([]); setScan(null); }} placeholder="30.19" required />
+                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="30.19" required />
                 </label>
                 <label>
                   <span className="field-label">LONGITUDE</span>
-                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setSelectedPlace(""); setBoundary([]); setScan(null); }} placeholder="71.47" required />
+                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="71.47" required />
                 </label>
               </div>
               {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −60° to 60°.</p> : null}
@@ -559,6 +574,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   </label>
                 </div>
               ) : null}
+              {!coordinatesValid?<p className="scan-help" role="status">Step 1: use your location, search for a place, or enter both coordinates.</p>:!crop?<p className="scan-help" role="status">Step 2: choose the crop growing in this field.</p>:!boundaryValid?<p className="scan-help" role="status">Finish or clear the optional boundary before scanning.</p>:<p className="scan-help" role="status">Ready to check your field. No account needed.</p>}
               <button className="scan-button" type="submit" disabled={!canScan}>
                 {scanning ? <><LoaderCircle className="spin" size={18} /> Collecting public data…</> : <>Run deep scan <ArrowRight size={18} /></>}
               </button>
@@ -591,7 +607,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               </div>
             </div>
           </div>
-          {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} onChange={setBoundary} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
+          {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} points={boundary} onChange={setBoundary} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
           {fieldTools("fieldbook")}
           {error ? <div className="error-banner"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span></div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}
         </section>
@@ -604,7 +620,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
         ) : null}
 
 </>,
-    "/report": <><PageIntro title="Field intelligence report." description="Source-linked observations and forecast context for your latest scan."/>{fieldContext}{        visibleScan && scan ? (
+    "/report": <><PageIntro title="Field intelligence report." description="Source-linked observations and forecast context for your latest scan."/>{fieldContext}{visibleScan?<div className="report-age" role="status"><span>{restored?"Restored from this browser tab · ":""}Report generated {localTimestamp(visibleScan.generatedAt)}. {now-Date.parse(visibleScan.generatedAt)>6*3600000?"Conditions may have changed. Run a new scan before an important decision.":"Check each source date before acting."}</span><Link href="/scan">Refresh field data</Link></div>:null}{        visibleScan && scan ? (
           <section className="report-section" id="scan-report">
             <div className="report-topline">
               <div><div className="eyebrow"><span>04</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
@@ -629,6 +645,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               </div>
             </div>
 
+            <div className="farmer-summary" aria-label="What to check first"><span className="eyebrow">YOUR NEXT STEPS / پہلے کیا دیکھیں</span><h3>What should I check today?</h3><p>These suggestions are for field inspection, not treatment instructions.</p><ol>{scan.bulletin.actionsToday.map((item,index)=><li key={index}><span>{index+1}</span><p>{item}</p></li>)}</ol><div className="farmer-summary-foot"><strong>{scan.dataCoverage.availableSources===0?"No usable data was returned.":scan.dataCoverage.availableSources<scan.dataCoverage.totalSources?"Some sources are missing.":"All five sources returned at least partial data."}</strong><p>Missing data does not mean the crop is healthy or unhealthy.</p><p lang="ur" dir="rtl">اہم فیصلہ کرنے سے پہلے خود کھیت کا معائنہ کریں۔</p></div></div>
             <div className="report-crosslinks"><Link href="/crop-plan">Crop plan & journal <ArrowRight size={15}/></Link><Link href="/water">Water planner <ArrowRight size={15}/></Link><Link href="/satellite">Satellite archive <ArrowRight size={15}/></Link><Link href="/workspace">Save report to workspace <ArrowRight size={15}/></Link></div>
             <div className="score-section">
               <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Measurements, not invented scores.</h3></div><span className="method-note">Original units · source-linked</span></div>
@@ -761,29 +778,29 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     "/satellite": <><PageIntro title="See your field from space." description="Explore real regional scene previews and acquisition dates."/>{fieldContext}<div className="platform-content">{fieldTools("satellite")}</div></>,
     "/crop-doctor": <><PageIntro title="Inspect your crop." description="Use visual observations and guided field checks. Photo review is optional and not a confirmed diagnosis."/><div className="platform-content"><label className="tool-crop-select">Crop for inspection<select value={inspectionCrop ?? crop} onChange={e=>setInspectionCrop(e.target.value)}><option value="">Select crop</option>{cropOptions.map(c=><option key={c}>{c}</option>)}</select></label>{fieldTools("photo")}</div></>,
     "/crops": <><PageIntro title="Crop knowledge library" description="Browse crop profiles, typical growth stages and seasonal context."/><CropLibrary onChooseCrop={nextCrop=>{setCrop(nextCrop);setVariety("");setScan(null);router.push("/scan");}}/></>,
-    "/crop-plan": <><PageIntro title="Your crop plan." description="Growth-stage information, personal field context and your inspection journal."/>{fieldContext}<div className="platform-content">{visibleScan&&scan ? <>            <CropIntelligence
-              crop={scan.input.crop}
-              fieldKey={scan.input.latitude.toFixed(6) + "," + scan.input.longitude.toFixed(6)}
-              plantingDate={scan.input.plantingDate}
-              variety={scan.input.variety}
-              soilTexture={scan.input.soilTexture}
-              irrigationMethod={scan.input.irrigationMethod}
+    "/crop-plan": <><PageIntro title="Your crop plan." description="Growth-stage information, personal field context and your inspection journal."/>{fieldContext}<div className="platform-content">{coordinatesValid&&crop ? <>{!visibleScan?<p className="scan-help">Crop reference and field journal are available without a scan. Weather and satellite context will appear after a scan.</p>:null}<CropIntelligence key={latitudeNumber?.toFixed(6)+","+longitudeNumber?.toFixed(6)+":"+crop}
+              crop={crop}
+              fieldKey={latitudeNumber!.toFixed(6) + "," + longitudeNumber!.toFixed(6)}
+              plantingDate={plantingDate||null}
+              variety={variety||null}
+              soilTexture={soilTexture||null}
+              irrigationMethod={irrigationMethod||null}
               region={selectedPlace}
               weather={{
-                temperatureMaxNext7dC: scan.weather.temperatureMaxNext7dC,
-                rainNext7dMm: scan.weather.rainNext7dMm,
-                referenceEt0Next7dMm: scan.weather.referenceEt0Next7dMm,
-                soilRoot: scan.weather.soilRoot
+                temperatureMaxNext7dC: visibleScan?.weather.temperatureMaxNext7dC??null,
+                rainNext7dMm: visibleScan?.weather.rainNext7dMm??null,
+                referenceEt0Next7dMm: visibleScan?.weather.referenceEt0Next7dMm??null,
+                soilRoot: visibleScan?.weather.soilRoot??null
               }}
-              soil={scan.soil}
-              vegetationTrend={scan.vegetation.trend}
+              soil={visibleScan?.soil??{ph:null,nitrogen:null}}
+              vegetationTrend={visibleScan?.vegetation.trend??"unknown"}
             />
 
-</> : <EmptyReport/>}</div></>,
+</> : <div className="platform-empty"><Sprout size={28}/><h2>Choose your field and crop first.</h2><p>You can use the crop journal without running a scan.</p><Link href="/scan" className="primary-link">Choose field and crop <ArrowRight size={15}/></Link></div>}</div></>,
     "/water": <><PageIntro title="Plan crop water." description="Use reference evapotranspiration and your own crop coefficient to explore a water scenario, not a prescription."/>{fieldContext}<div className="platform-content">{visibleScan&&scan ? <>            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} waporFraction={scan.wapor.relativeSoilMoistureFraction} waporDate={scan.wapor.date} />
 </> : <EmptyReport/>}</div></>,
     "/markets": <><PageIntro title="Market intelligence." description="Explore reported wholesale rates and official Pakistani market information."/><MarketWorkspace initialCrop={crop}/></>,
-    "/workspace": <><PageIntro title="Your farm workspace." description="Manage saved fields and portable backups. Cloud archive is optional."/>{fieldContext}<div className="platform-content">{fieldTools("fieldbook")}</div><CloudWorkspace scan={visibleScan}/></>,
+    "/workspace": <><PageIntro title="Your farm workspace." description="Manage saved fields and portable backups. Cloud archive is optional."/>{fieldContext}<div className="platform-content"><div className="workspace-session-controls"><div><strong>Active field and report</strong><p>Completed reports are retained in this browser tab for up to 24 hours. Clearing the active field does not delete saved farms or journals.</p>{sessionNotice?<p role="status">{sessionNotice}</p>:null}</div><button type="button" className="secondary-button" onClick={clearActiveField}>Clear active field</button></div>{fieldTools("fieldbook")}</div><CloudWorkspace scan={visibleScan}/></>,
     "/research": <><PageIntro title="Research & methodology." description="Understand where the data comes from, its resolution, and the limits of field screening."/>        <section className="method-section" id="method">
           <div className="method-heading">
             <div className="eyebrow"><span>09</span> THE METHOD</div>

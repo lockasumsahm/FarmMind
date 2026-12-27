@@ -86,6 +86,8 @@ async function main(){
  // Reuse actual scan response to isolate UI workflow from a second upstream call.
  await page.route("**/api/scan",async route=>{const body=route.request().postDataJSON();await route.fulfill({json:{...scan,input:{...scan.input,...body}}});});
  await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor({timeout:15000});assert.equal(new URL(page.url()).pathname,"/report");assert.equal(await page.locator("#crop-select").count(),0);
+ await page.getByRole("heading",{name:"What should I check today?"}).waitFor();
+ await page.reload({waitUntil:"domcontentloaded"});await page.locator("#scan-report").waitFor({timeout:15000});assert.match(await page.locator(".report-age").innerText(),/Restored from this browser tab/);
  await page.getByRole("link",{name:"Crop plan & journal"}).click();await page.waitForURL("**/crop-plan");
  await page.getByRole("tab",{name:"Growth stages"}).click();assert.ok(await page.locator(".crop-stage-detail").count()>0);
  await page.getByRole("tab",{name:"Field journal"}).click();
@@ -100,6 +102,7 @@ async function main(){
  await page.getByRole("button",{name:"Print / save PDF"}).click();assert.equal(await page.evaluate(()=>window.__printed),true);
  await navigate("/scan","Field scan");
  await page.locator("#crop-select").selectOption("Rice");await page.locator("#scan-report").waitFor({state:"detached"});
+ await navigate("/crop-plan","Crop plan");await page.getByText("Crop reference and field journal are available without a scan.",{exact:false}).waitFor();await page.getByRole("tab",{name:"Field journal"}).click();await navigate("/scan","Field scan");
  await page.getByRole("button",{name:"Open field"}).click();await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor();await navigate("/crop-plan","Crop plan");await page.getByRole("tab",{name:"Field journal"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Delete field note"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor({state:"detached"});
  await navigate("/crops","Crop library");
@@ -109,6 +112,7 @@ async function main(){
  await page.locator('.photo-module input[type="file"]').setInputFiles({name:"test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=","base64")});
  await page.getByAltText("Selected crop photograph preview").waitFor();
  await page.getByRole("button",{name:"Review crop photograph"}).click();await page.locator(".photo-error").waitFor();assert.match(await page.locator(".photo-error").innerText(),/not configured/);await page.getByRole("heading",{name:"Wheat visual checklist"}).count();await page.getByLabel("Guided crop inspection",{exact:true}).waitFor();
+ await navigate("/workspace","My workspace");await page.getByRole("button",{name:"Clear active field"}).click();await page.waitForURL("**/scan");assert.equal(await page.locator("#crop-select").inputValue(),"");
  assert.deepEqual(errors,[]);
  console.log("BROWSER PASS: GPS, boundaries, GeoJSON, fieldbook, scan report, crop stages, journal, water inputs, print action, crop search, photo preview and missing-key handling.");
  }finally{await browser.close();}

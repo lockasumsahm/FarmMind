@@ -195,3 +195,8 @@ The public site also includes a short farmer guide in English and Urdu at `/guid
 - `/research`: Data sources, methodology and limitations
 
 Navigation uses actual Next.js routes and a shared in-memory field context. The active field and latest scan survive client-side navigation; a full reload clears unsaved scan state. Saved fields, boundaries and journals continue to use their existing local storage, and cloud backups remain explicit. Existing root authentication callback links are forwarded to `/workspace` on the same origin.
+
+
+## Farmer-first workflow
+
+Three-step onboarding, Urdu quick guidance, field-check summary, and crop journals independent of the scan. Validated completed reports are retained in tab session storage for up to 24 hours and invalidated when field inputs change. Clear active field removes the session report but leaves saved fields and journals intact. Full Urdu/Punjabi localization and real farmer usability testing remain outstanding.

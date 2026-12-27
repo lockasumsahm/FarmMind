@@ -19,10 +19,9 @@ function downloadJson(points:Point[]){
   a.href=url;a.download="farmmind-field.geojson";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function BoundaryPlanner({latitude,longitude,onApply,onChange}:{latitude:number;longitude:number;onApply:(acres:number)=>void;onChange:(points:Point[])=>void}){
+export function BoundaryPlanner({latitude,longitude,points,onApply,onChange}:{latitude:number;longitude:number;points:Point[];onApply:(acres:number)=>void;onChange:(points:Point[])=>void}){
   const [center,setCenter]=useState<Point>({lat:latitude,lon:longitude});
   const [zoom,setZoom]=useState(16);
-  const [points,setPoints]=useState<Point[]>([]);
   const [notice,setNotice]=useState("");
   const [latText,setLatText]=useState("");
   const [lonText,setLonText]=useState("");
@@ -37,7 +36,7 @@ export function BoundaryPlanner({latitude,longitude,onApply,onChange}:{latitude:
       tiles.push({x,y,src:"https://tile.openstreetmap.org/"+zoom+"/"+((x%count+count)%count)+"/"+y+".png"});
     }
   }
-  function replacePoints(next:Point[]){setPoints(next);onChange(next);}
+  function replacePoints(next:Point[]){onChange(next);}
   function add(p:Point){if(points.length>=100){setNotice("Maximum 100 vertices.");return;} if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>60||Math.abs(p.lon)>180){setNotice("Enter valid coordinates within the supported scan range.");return;}replacePoints([...points,p]);setNotice("");}
   function pan(dx:number,dy:number){setCenter(unproject(projected.x+dx,projected.y+dy,zoom));}
   function save(){try{localStorage.setItem("farmmind.boundary:"+latitude.toFixed(6)+","+longitude.toFixed(6),JSON.stringify(points));setNotice("Boundary saved on this browser.");}catch{setNotice("Browser storage is unavailable.");}}
