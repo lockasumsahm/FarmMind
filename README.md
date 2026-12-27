@@ -71,11 +71,11 @@ The formulas are visible in **lib/farmmind.ts**. Change them only with a documen
 
 ## Crop intelligence
 
-FarmMind includes structured reference profiles for wheat, rice, cotton, maize, sugarcane, potato, tomato, citrus and mango. Each profile covers growth stages, broad climate and soil context, water and nutrition principles, scouting observations, common field concerns, harvest and post-harvest checks.
+FarmMind includes structured reference profiles for wheat, rice, cotton, maize, sugarcane, potato, tomato, citrus and mango. Each profile covers growth stages, broad climate and soil context, water and nutrition principles, scouting observations, common field concerns, harvest and post-harvest checks. The optional farmer field profile records variety or hybrid, reported soil texture, irrigation method, planting date and field area; these details are included in the requested scan response and can be kept in the browser's local field book.
 
 For annual crops, an entered sowing or transplanting date produces a broad days-after-planting stage estimate. Orchard crops use a farmer-confirmed annual stage because tree age alone cannot identify flowering, fruit set or fruit development. Farmers can override the estimate by selecting the stage they observe.
 
-The field brief can combine the crop profile with the selected place, planting date, seven-day forecast, modelled root-zone moisture, available soil-grid values and MODIS vegetation trend. These are screening prompts, not a crop diagnosis or an irrigation/fertiliser prescription. A falling vegetation index can also reflect harvest, bare soil, mixed pixels or other non-stress causes.
+The field brief can combine the crop profile with the selected place, planting date, farmer-reported variety, soil texture and irrigation method, seven-day forecast, modelled root-zone moisture, available soil-grid values and MODIS vegetation trend. These are screening prompts, not a crop diagnosis or an irrigation/fertiliser prescription. A falling vegetation index can also reflect harvest, bare soil, mixed pixels or other non-stress causes.
 
 The crop knowledge references include the [Punjab Agriculture Department crop production pages](https://agripunjab.gov.pk/crop-production), its [crop reporting categories](https://agripunjab.gov.pk/crs-crop-details), the [FAO crop-water guide](https://www.fao.org/4/s2022e/s2022e07.htm), and an [IWMI Indus Basin crop-coefficient study](https://www.ofwm.agripunjab.gov.pk/system/files/Spatial%20Distribution%20of%20Reference%20ET%20in%20the%20Indus%20Basin%20-%20IMWI%20WP-24.pdf). District, variety, irrigation system and current official advisories take priority over broad reference information.
 
