@@ -17,6 +17,7 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 - Copernicus Sentinel-2 L2A scene discovery through the public Earth Search STAC API
 - Browser geolocation, requested only after the user presses the location button
 - Optional OpenAI text and image review
+- Curated crop profiles with stage-aware field checks and a searchable crop library
 
 ## Data sources
 
@@ -67,6 +68,16 @@ The scores are screening heuristics, not validated crop-specific agronomic thres
 - **Composite:** weighted average of available component indicators using weights 0.30, 0.25, 0.20, 0.15 and 0.10. The remaining weights are normalised when one or more inputs are missing. At least three indicators are required.
 
 The formulas are visible in **lib/farmmind.ts**. Change them only with a documented agronomic rationale and appropriate validation.
+
+## Crop intelligence
+
+FarmMind includes structured reference profiles for wheat, rice, cotton, maize, sugarcane, potato, tomato, citrus and mango. Each profile covers growth stages, broad climate and soil context, water and nutrition principles, scouting observations, common field concerns, harvest and post-harvest checks.
+
+For annual crops, an entered sowing or transplanting date produces a broad days-after-planting stage estimate. Orchard crops use a farmer-confirmed annual stage because tree age alone cannot identify flowering, fruit set or fruit development. Farmers can override the estimate by selecting the stage they observe.
+
+The field brief can combine the crop profile with the selected place, planting date, seven-day forecast, modelled root-zone moisture, available soil-grid values and MODIS vegetation trend. These are screening prompts, not a crop diagnosis or an irrigation/fertiliser prescription. A falling vegetation index can also reflect harvest, bare soil, mixed pixels or other non-stress causes.
+
+The crop knowledge references include the [Punjab Agriculture Department crop production pages](https://agripunjab.gov.pk/crop-production), its [crop reporting categories](https://agripunjab.gov.pk/crs-crop-details), the [FAO crop-water guide](https://www.fao.org/4/s2022e/s2022e07.htm), and an [IWMI Indus Basin crop-coefficient study](https://www.ofwm.agripunjab.gov.pk/system/files/Spatial%20Distribution%20of%20Reference%20ET%20in%20the%20Indus%20Basin%20-%20IMWI%20WP-24.pdf). District, variety, irrigation system and current official advisories take priority over broad reference information.
 
 ## GPS and field photographs
 
@@ -121,6 +132,8 @@ The GitHub Actions workflow in **.github/workflows/ci.yml** installs dependencie
 - **/api/scan** — validated field scan
 - **/api/imagery?latitude=...&longitude=...** — Sentinel-2 scene search
 - **/api/photo-review** — optional farmer-submitted image review
+
+The crop profile data is maintained in **lib/crop-intelligence.ts** and the interactive report/library views are in **components/crop-intelligence.tsx**.
 
 ## Scope and limitations
 
