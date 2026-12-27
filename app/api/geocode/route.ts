@@ -1,9 +1,12 @@
+import { rateLimitResponse } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const limited = await rateLimitResponse(request,{bucket:"geocode",limit:60,windowMs:60_000});
+  if (limited) return limited;
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   if (query.length < 2 || query.length > 100) {
     return NextResponse.json({ results: [] });
@@ -18,7 +21,7 @@ export async function GET(request: Request) {
 
     const response = await fetch(url, {
       signal: AbortSignal.timeout(8_000),
-      cache: "no-store",
+      next: { revalidate: 3_600 },
       headers: { Accept: "application/json" }
     });
     if (!response.ok) {
