@@ -697,6 +697,20 @@ export default function FarmMindApp() {
                 </div>
                 <p className="solar-copy">Mean daily all-sky surface shortwave radiation from NASA POWER.</p>
                 <div className="solar-period"><CalendarDays size={15} /> {scan.solar.startDate && scan.solar.endDate ? dateText(scan.solar.startDate) + " — " + dateText(scan.solar.endDate) : "Observation window unavailable"}<span>{scan.solar.daysUsed} valid days</span></div>
+                <div className="power-history">
+                  <div className="forecast-table-heading"><strong>Recent NASA POWER agroclimate</strong><span>Daily grid data · UTC</span></div>
+                  {scan.climateHistory.slice(-7).map(day=>(
+                    <div className="power-history-row" key={day.date}>
+                      <span>{dateText(day.date)}</span>
+                      <strong>{numberText(day.maxC,1,"°")}</strong>
+                      <span>Rain {numberText(day.rainMm,1," mm")}</span>
+                      <span>RH {numberText(day.humidityPct,0,"%")}</span>
+                      <span>Solar {numberText(day.solarKwhM2Day,1)}</span>
+                    </div>
+                  ))}
+                  {!scan.climateHistory.length?<p className="forecast-empty">No daily historical values were returned.</p>:null}
+                </div>
+                <p className="weather-footnote">NASA POWER daily agroclimatology is gridded climate data, not a nearby weather-station observation. Recent near-real-time values may be revised.</p>
               </div>
             </div>
 
