@@ -273,8 +273,7 @@ export default function FarmMindApp() {
       + "&layer=mapnik&marker=" + latitudeNumber + "," + longitudeNumber;
   }, [coordinatesValid, latitudeNumber, longitudeNumber]);
 
-  async function searchPlaces(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function searchPlaces() {
     if (placeQuery.trim().length < 2) return;
     setSearching(true);
     setSearchError("");
@@ -396,13 +395,13 @@ export default function FarmMindApp() {
               </div>
 
               <label className="field-label" htmlFor="place-search">PLACE SEARCH</label>
-              <form className="place-search" onSubmit={searchPlaces}>
+              <div className="place-search">
                 <Search size={17} />
                 <input id="place-search" value={placeQuery} onChange={(event) => setPlaceQuery(event.target.value)} placeholder="City, district or village" autoComplete="off" />
-                <button type="submit" disabled={searching || placeQuery.trim().length < 2} aria-label="Search places">
+                <button type="button" onClick={() => void searchPlaces()} disabled={searching || placeQuery.trim().length < 2} aria-label="Search places">
                   {searching ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
                 </button>
-              </form>
+              </div>
               {searchError ? <p className="inline-message">{searchError}</p> : null}
               {places.length ? (
                 <div className="place-results">
