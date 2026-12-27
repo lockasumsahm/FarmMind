@@ -23,7 +23,7 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 | Signal | Provider | What FarmMind requests |
 | --- | --- | --- |
 | Vegetation | NASA ORNL DAAC MODIS MOD13Q1 | 250 m, 16-day NDVI composites over a rolling 96-day window |
-| Weather | Open-Meteo Forecast API | Current temperature and wind, hourly precipitation/VPD/soil moisture, daily temperature and precipitation |
+| Weather | Open-Meteo Forecast API | Current temperature and wind, hourly precipitation/VPD/soil moisture, daily temperature, precipitation and FAO reference evapotranspiration (ET₀) |
 | Soil | ISRIC SoilGrids v2 | Topsoil properties at 0–5 cm, when the service responds |
 | Solar | NASA POWER | Daily all-sky surface shortwave radiation |
 
@@ -37,7 +37,7 @@ FarmMind also searches the public Earth Search STAC catalogue for Sentinel-2 L2A
 
 ### Important source availability note
 
-ISRIC currently publishes a notice that the SoilGrids REST API is temporarily paused while service issues are addressed. FarmMind still attempts the documented endpoint, but reports the source as unavailable when it does not respond. Soil chemistry values and nutrition scores are never substituted with sample data.
+The SoilGrids REST API can be unavailable during maintenance or service interruptions. FarmMind attempts the documented endpoint, but reports the source as unavailable when it does not respond. Soil chemistry values and nutrition scores are never substituted with sample data.
 
 - [NASA ORNL MODIS subsetting service](https://modis.ornl.gov/)
 - [Open-Meteo API documentation](https://open-meteo.com/en/docs)
@@ -70,9 +70,13 @@ The formulas are visible in **lib/farmmind.ts**. Change them only with a documen
 
 ## GPS and field photographs
 
-The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt. FarmMind uses the returned point for the requested scan and does not run continuous location tracking.
+The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt, and browser geolocation generally requires HTTPS (or localhost). FarmMind uses the returned point for the requested scan and does not run continuous location tracking.
+
+The field book can save up to 12 farm locations in the current browser's local storage. It is local to that browser and device; there is no account sync or cloud backup. The generated field report can be printed or saved as PDF using the browser print dialog.
 
 The satellite gallery searches for real Sentinel-2 L2A acquisitions around the selected point. Scene dates and cloud-cover values come from the STAC catalogue. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
+
+The seven-day weather outlook also includes FAO-56 reference evapotranspiration (ET₀). This is a reference value for well-watered grass, not a crop-specific irrigation prescription or a direct measurement of field water use.
 
 The crop photo reviewer accepts JPEG, PNG and WebP images up to 8 MB. It is optional and requires a server-side OpenAI key. Images are sent to the configured AI provider only when the user submits a review. FarmMind does not persist the uploaded image. The response is an AI-assisted visual observation, not a confirmed diagnosis or treatment prescription. Users should verify observations in the field and seek local agronomic advice for consequential decisions.
 
