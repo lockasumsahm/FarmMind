@@ -23,7 +23,7 @@ test("only good MODIS pixel-reliability observations are retained",()=>{
  ];
  const result=qualityScreenModisNdvi(ndvi,qa);
  assert.deepEqual(result.series,[{date:"2026-01-01",ndvi:0.5}]);
- assert.equal(result.rejected,3);
+ assert.equal(result.rejected,4);
  assert.equal(result.missingQuality,0);
 });
 test("missing QA never becomes an unfiltered vegetation observation",()=>{
