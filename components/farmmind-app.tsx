@@ -86,35 +86,6 @@ function StatusPill({ status }: { status: SourceStatus["status"] }) {
   return <span className={"status-pill status-" + status}><span />{label}</span>;
 }
 
-function ScoreTile({
-  label,
-  value,
-  note,
-  icon
-}: {
-  label: string;
-  value: number | null;
-  note: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <article className="score-tile">
-      <div className="score-tile-top">
-        <span className="score-icon">{icon}</span>
-        <span className="score-label">{label}</span>
-      </div>
-      <div className="score-value-row">
-        <strong>{value === null ? "—" : value}</strong>
-        <span>{value === null ? "No score" : "/ 100"}</span>
-      </div>
-      <div className="meter-track">
-        <span className="meter-fill" style={{ width: value === null ? "0%" : value + "%" }} />
-      </div>
-      <p>{note}</p>
-    </article>
-  );
-}
-
 function Stat({
   label,
   value,
@@ -193,22 +164,7 @@ function NdviChart({ scan }: { scan: FarmScan }) {
         <span>{dateText(first.date)}</span>
         <span>{dateText(last.date)}</span>
       </div>
-      <p className="chart-footnote">250 m MODIS MOD13Q1 · 16-day composite observations · not a live image</p>
-    </div>
-  );
-}
-
-function RiskLine({ label, value, explanation }: { label: string; value: number | null; explanation: string }) {
-  return (
-    <div className="risk-line">
-      <div className="risk-heading">
-        <span>{label}</span>
-        <strong>{value === null ? "Not assessed" : value + " / 100"}</strong>
-      </div>
-      <div className="meter-track risk-track">
-        <span className="meter-fill risk-fill" style={{ width: value === null ? "0%" : value + "%" }} />
-      </div>
-      <p>{explanation}</p>
+      <p className="chart-footnote">250 m MODIS MOD13Q1 · 16-day composites · good pixel-reliability class only · not live imagery</p>
     </div>
   );
 }
@@ -643,11 +599,11 @@ export default function FarmMindApp() {
                 </div>
               </div>
               <div className="health-card">
-                <div className="health-card-label">COMPOSITE FIELD INDEX</div>
-                <div className="health-score">{scan.scores.farmHealth === null ? "—" : scan.scores.farmHealth}<span>/100</span></div>
-                <div className="health-meter"><span style={{ width: scan.scores.farmHealth === null ? "0%" : scan.scores.farmHealth + "%" }} /></div>
-                <div className="health-card-foot"><span>{scan.scores.farmHealth === null ? "Insufficient coverage" : "Available-signal index"}</span><strong>{scan.scores.coverage}% signal coverage</strong></div>
-                <p>Composite is shown only when at least three of five component scores can be calculated from returned data.</p>
+                <div className="health-card-label">PUBLIC DATA COVERAGE</div>
+                <div className="health-score">{scan.dataCoverage.percent}<span>%</span></div>
+                <div className="health-meter"><span style={{ width: scan.dataCoverage.percent + "%" }} /></div>
+                <div className="health-card-foot"><span>{scan.dataCoverage.availableSources} of {scan.dataCoverage.totalSources} feeds usable</span><strong>{scan.sources.filter(source=>source.status==="partial").length} partial</strong></div>
+                <p>Coverage reports provider availability only. It is not a crop-health or yield score.</p>
               </div>
             </div>
 
@@ -671,15 +627,16 @@ export default function FarmMindApp() {
 
             <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} />
             <div className="score-section">
-              <div className="subsection-heading"><div><span className="eyebrow">SIGNAL SCORES</span><h3>What the data supports.</h3></div><span className="method-note">0–100 · heuristic indicators</span></div>
-              <div className="score-grid">
-                <ScoreTile label="Vegetation" value={scan.scores.growth} note="Derived from latest valid MODIS NDVI." icon={<Leaf size={17} />} />
-                <ScoreTile label="Water" value={scan.scores.water} note="Derived from modelled 9–27 cm soil moisture." icon={<Droplets size={17} />} />
-                <ScoreTile label="Climate" value={scan.scores.climate} note="Based on forecast maximum temperature and heat days." icon={<ThermometerSun size={17} />} />
-                <ScoreTile label="Nutrition" value={scan.scores.nutrition} note="Only calculated when SoilGrids nitrogen units are usable." icon={<Sprout size={17} />} />
-                <ScoreTile label="Weather pressure" value={scan.scores.environmentalPressure} note="A weather-condition proxy, not observed pest counts." icon={<Activity size={17} />} />
+              <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Measurements, not invented scores.</h3></div><span className="method-note">Original units · source-linked</span></div>
+              <div className="score-grid signal-summary-grid">
+                <Stat label="Latest NDVI" value={numberText(scan.vegetation.latest,3)} detail="MODIS · 250 m · unitless" />
+                <Stat label="Root-zone moisture" value={numberText(scan.weather.soilRoot,3)} detail="Open-Meteo model · m³/m³" />
+                <Stat label="Forecast maximum" value={numberText(scan.weather.temperatureMaxNext7dC,1," °C")} detail="Next seven days" />
+                <Stat label="Soil nitrogen" value={numberText(scan.soil.nitrogen?.value??null,2)} detail={scan.soil.nitrogen?.unit??"Unavailable"} />
+                <Stat label="Soil pH" value={numberText(scan.soil.ph?.value??null,2)} detail={scan.soil.ph?.unit??"Unavailable"} />
+                <Stat label="Solar radiation" value={numberText(scan.solar.averageKwhM2Day,2)} detail="NASA POWER · kWh/m²/day" />
               </div>
-              <p className="score-disclaimer">These scores are transparent screening heuristics, not laboratory results, crop-specific thresholds or a certified agronomic diagnosis.</p>
+              <p className="score-disclaimer">These are provider-reported observations or model estimates in their original units. FarmMind does not combine them into an unvalidated crop-health, nutrient, drought or yield score.</p>
             </div>
 
             <div className="report-grid report-grid-main">
@@ -745,12 +702,13 @@ export default function FarmMindApp() {
 
             <div className="report-grid report-grid-secondary">
               <div className="report-card">
-                <div className="card-heading"><div><span className="eyebrow">05 / RISK REGISTER</span><h3>Signals to watch</h3></div><Gauge size={19} /></div>
-                <RiskLine label="Heat exposure" value={scan.risks.heat} explanation="Forecast-temperature screening indicator; not a crop-specific heat injury model." />
-                <RiskLine label="Dry-condition proxy" value={scan.risks.drought} explanation="Calculated only when modelled root-zone moisture is returned." />
-                <RiskLine label="Humid-weather disease proxy" value={scan.risks.humidWeatherDisease} explanation="Weather-condition proxy only; no pathogen or disease detection is performed." />
-                <RiskLine label="Nutrient limitation proxy" value={scan.risks.nutrient} explanation="Shown only when the soil nitrogen units support the scoring formula." />
-                <div className="not-measured"><ShieldCheck size={15} /><span>Pest presence is not measured by these public feeds. No pest score is invented.</span></div>
+                <div className="card-heading"><div><span className="eyebrow">05 / DECISION LIMITS</span><h3>What the data cannot prove</h3></div><ShieldCheck size={19} /></div>
+                <ul className="decision-limits">
+                  <li>No pest or disease presence is confirmed by weather or satellite data alone.</li>
+                  <li>Mapped SoilGrids values are not a laboratory soil test from this field.</li>
+                  <li>Modelled moisture is not a sensor reading or irrigation prescription.</li>
+                  <li>NDVI does not identify a crop variety, diagnose a disease or predict yield.</li>
+                </ul>
               </div>
               <div className="report-card action-card">
                 <div className="card-heading"><div><span className="eyebrow">06 / FIELD BULLETIN</span><h3>What to check next</h3></div><Activity size={19} /></div>
@@ -769,7 +727,7 @@ export default function FarmMindApp() {
             <div className="sources-section" id="sources">
               <div className="subsection-heading"><div><span className="eyebrow">PROVENANCE / 07</span><h3>Where every signal came from.</h3></div><span className="method-note">Source status from this scan</span></div>
               <div className="sources-list">{scan.sources.map((source) => <SourceRow key={source.id} source={source} />)}</div>
-              <div className="integrity-note"><ShieldCheck size={17} /><p><strong>Data integrity note.</strong> A missing source does not get replaced with a sample value. The related metric and score remain unavailable, and the composite is recalculated only from supported components.</p></div>
+              <div className="integrity-note"><ShieldCheck size={17} /><p><strong>Data integrity note.</strong> A missing source is never replaced with sample data. Unavailable measurements stay blank. FarmMind deliberately avoids unvalidated composite health, disease, drought and yield scores.</p></div>
             </div>
 
             <div className="report-actions">
@@ -802,7 +760,7 @@ export default function FarmMindApp() {
             <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>MODIS vegetation composites provide a repeatable signal of canopy greenness at 250 m resolution.</p></div></article>
             <article><span>02</span><div><CloudSun size={19} /><h3>Contextualise</h3><p>Hourly and daily weather forecasts add temperature, rainfall, VPD and modelled soil moisture context.</p></div></article>
             <article><span>03</span><div><Sprout size={19} /><h3>Characterise</h3><p>SoilGrids provides mapped soil properties when its public service is available. No laboratory result is implied.</p></div></article>
-            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>Deterministic heuristics produce transparent screening scores. The field bulletin is generated from deterministic rules.</p></div></article>
+            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>The field bulletin reports observed values and cautious checks. No composite crop-health or yield score is invented.</p></div></article>
           </div>
         </section>
       </main>
