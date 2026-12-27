@@ -16,7 +16,6 @@ import {
   Database,
   Droplets,
   ExternalLink,
-  Gauge,
   Globe2,
   Leaf,
   LoaderCircle,
