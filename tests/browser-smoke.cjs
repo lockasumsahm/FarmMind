@@ -17,7 +17,7 @@ async function main(){
  assert.ok(Array.isArray(scan.climateHistory));
  if(scan.sources.find(s=>s.id==="solar").status!=="unavailable"){
   assert.ok(scan.climateHistory.length>0);
-  assert.ok(scan.climateHistory.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)));
+  console.log("NASA POWER HISTORY DATES",scan.climateHistory.map(d=>d.date));assert.ok(scan.climateHistory.every(d=>typeof d.date==="string"&&d.date.length===10&&!Number.isNaN(Date.parse(d.date+"T00:00:00Z"))));
   assert.ok(scan.climateHistory.every(d=>[d.meanC,d.maxC,d.minC].every(v=>v===null||(Number.isFinite(v)&&v>=-90&&v<=70))));
  }
  if(scan.sources.find(s=>s.id==="ndvi").status==="available"){
@@ -33,7 +33,7 @@ async function main(){
  assert.equal(lahore.status,200);const lahoreScan=await lahore.json();
  assert.equal(lahoreScan.input.latitude,31.52);assert.ok(Array.isArray(lahoreScan.sources));
  assert.equal(lahoreScan.dataCoverage.availableSources,lahoreScan.sources.filter(s=>s.status!=="unavailable").length);
- assert.ok(lahoreScan.climateHistory.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)));
+ assert.ok(lahoreScan.climateHistory.every(d=>typeof d.date==="string"&&d.date.length===10&&!Number.isNaN(Date.parse(d.date+"T00:00:00Z"))));
  console.log("SECOND LOCATION PASS: Lahore public-provider scan returned without fabricated source values.");
  const geo=await fetch(base+"/api/geocode?q=Multan",{signal:AbortSignal.timeout(15000)});
  const places=await geo.json();if(geo.ok){assert.ok(Array.isArray(places.results));console.log("LIVE GEOCODING",places.results.length,"results");}else{assert.ok([502,504].includes(geo.status));console.log("UPSTREAM GEOCODING UNAVAILABLE",geo.status);}
