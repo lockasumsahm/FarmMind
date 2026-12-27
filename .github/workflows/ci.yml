@@ -23,6 +23,8 @@ jobs:
         run: npm install
       - name: Check cloud storage helpers
         run: node --test tests/cloud-records.test.cjs
+      - name: Run 30-point public-readiness audit
+        run: node --test tests/public-readiness.test.cjs
       - name: Discover Sentinel-2 point-sampling assets
         run: node tests/sentinel-ndvi-discovery.cjs
       - name: Test API request security
