@@ -175,3 +175,6 @@ For a public deployment:
 - Have local agronomy and farmer pilots review the guidance before presenting FarmMind as a validated advisory product.
 
 The `/api/health` route reports configuration only; it does not probe satellite, weather, soil, market or cloud-provider availability. Public data feeds are queried on demand during a scan.
+
+
+The public site also includes a short farmer guide in English and Urdu at `/guide`, explaining how to read data labels and verify results in the field.

@@ -1872,3 +1872,13 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.guide-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 30px 0 44px; }
+.guide-step { display: flex; gap: 16px; padding: 20px; border: 1px solid var(--rule); background: rgba(255,255,255,.38); }
+.guide-number { flex: 0 0 28px; color: var(--sage); font: 10px var(--mono); letter-spacing: .08em; }
+.guide-step h2 { margin: 0 0 8px; font: 400 25px/1.05 var(--serif); }
+.guide-step p { margin: 0; }
+.urdu-guide { direction: rtl; text-align: right; border-top: 1px solid var(--rule); padding-top: 26px; }
+.urdu-guide h2 { font: 500 27px/1.5 var(--sans); }
+.urdu-guide li, .urdu-guide p { font: 14px/2 var(--sans); }
+@media (max-width: 700px) { .guide-steps { grid-template-columns: 1fr; } .guide-step { padding: 17px; } }

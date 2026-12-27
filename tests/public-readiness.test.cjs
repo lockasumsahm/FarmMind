@@ -32,6 +32,7 @@ const sitemap=read("app/sitemap.ts");
 const nextConfig=read("next.config.ts");
 const privacyPage=read("app/privacy/page.tsx");
 const termsPage=read("app/terms/page.tsx");
+const guidePage=read("app/guide/page.tsx");
 const httpSecuritySource=read("lib/http-security.ts");
 const cloudConfig=read("lib/cloud-config.ts");
 
@@ -213,6 +214,8 @@ test("30 · public integrations, release metadata and browser security are ready
   assert.match(privacyPage,/local storage/);
   assert.match(privacyPage,/OpenAI API/);
   assert.match(termsPage,/not a substitute for a farm visit/);
+  assert.match(guidePage,/dir="rtl"/);
+  assert.match(guidePage,/Walk the field/);
   assert.match(accountRoute,/Cache-Control/);
   assert.match(cloudConfig,/sb_publishable_/);
   assert.doesNotMatch(cloudConfig,/service_role|SUPABASE_SERVICE_ROLE_KEY/i);

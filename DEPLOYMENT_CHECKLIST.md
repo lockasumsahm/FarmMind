@@ -40,6 +40,7 @@ Never add a Supabase service-role key, database password or other secret to a `N
 ## 4. Before opening to farmers
 
 - Have a qualified local agronomist review the crop profiles, field checks, water-planner language and Pakistan seasonal assumptions.
+- Review the Urdu quick guide with native Urdu-speaking farmers; translate the core application screens and warnings before promoting the tool to farmers who prefer Urdu or Punjabi.
 - Run a small pilot with 5–10 farmers on their own phones and document completion, confusion and data-coverage issues.
 - Test a low-cost Android device, narrow screen, slow mobile data and temporary provider outages.
 - Ask pilot users to explain the difference between observed, forecast, modelled, mapped and unavailable data.

@@ -378,6 +378,7 @@ export default function FarmMindApp() {
           <a href="#workspace" onClick={() => setMobileNavOpen(false)}>My workspace</a>
           <a href="#method" onClick={() => setMobileNavOpen(false)}>Methodology</a>
           <a href={visibleScan ? "#sources" : "#method"} onClick={() => setMobileNavOpen(false)}>Data sources</a>
+          <a href="/guide" onClick={() => setMobileNavOpen(false)}>Farmer guide</a>
           <span className="live-indicator"><span /> OPEN DATA SOURCES</span>
         </nav>
         <button type="button" className="mobile-nav-toggle" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={() => setMobileNavOpen(open => !open)}>
@@ -806,7 +807,7 @@ export default function FarmMindApp() {
       <footer className="site-footer">
         <div className="footer-brand"><span className="brand-mark"><Leaf size={18} /></span><span className="brand-name">farm<span>mind</span></span></div>
         <p>Field intelligence, grounded in public data.</p>
-        <div className="footer-links"><a href="#method">Methodology</a><a href="#method">Data sources</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/lockasumsahm/FarmMind/issues" target="_blank" rel="noreferrer">Feedback <ExternalLink size={12} /></a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12} /></a></div>
+        <div className="footer-links"><a href="#method">Methodology</a><a href="#method">Data sources</a><a href="/guide">Farmer guide</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/lockasumsahm/FarmMind/issues" target="_blank" rel="noreferrer">Feedback <ExternalLink size={12} /></a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12} /></a></div>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} FarmMind</span><span>Built for transparent agricultural decision support</span></div>
       </footer>
     </div>

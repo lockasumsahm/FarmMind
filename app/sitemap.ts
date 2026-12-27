@@ -5,7 +5,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const siteUrl = getSiteUrl();
   if (!siteUrl) return [];
   const lastModified = new Date();
-  return ["/", "/privacy", "/terms"].map((path) => ({
+  return ["/", "/guide", "/privacy", "/terms"].map((path) => ({
     url: new URL(path, siteUrl).toString(),
     lastModified,
     changeFrequency: path === "/" ? "weekly" : "yearly",
