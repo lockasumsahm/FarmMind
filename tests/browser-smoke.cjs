@@ -93,9 +93,9 @@ async function main(){
  await page.getByRole("button",{name:"Open field"}).click();await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor();await page.getByRole("tab",{name:"Field journal"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Delete field note"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor({state:"detached"});
  await page.getByLabel("Search crop library").fill("mango");await page.getByRole("button",{name:"Use Mango in field scanner"}).click();assert.equal(await page.locator("#crop-select").inputValue(),"Mango");
- await page.locator('input[type="file"]').setInputFiles({name:"test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=","base64")});
+ await page.locator('.photo-module input[type="file"]').setInputFiles({name:"test.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=","base64")});
  await page.getByAltText("Selected crop photograph preview").waitFor();
- await page.getByRole("button",{name:"Review crop photograph"}).click();await page.locator(".photo-error").waitFor();assert.match(await page.locator(".photo-error").innerText(),/not configured/);
+ await page.getByRole("button",{name:"Review crop photograph"}).click();await page.locator(".photo-error").waitFor();assert.match(await page.locator(".photo-error").innerText(),/not configured/);await page.getByRole("heading",{name:"Wheat visual checklist"}).count();await page.getByLabel("Guided crop inspection",{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  console.log("BROWSER PASS: GPS, boundaries, GeoJSON, fieldbook, scan report, crop stages, journal, water inputs, print action, crop search, photo preview and missing-key handling.");
  }finally{await browser.close();}

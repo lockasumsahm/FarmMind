@@ -244,6 +244,10 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
     setPhotoMessage("");
     setPhotoReview(null);
     try {
+      const capability = await fetch("/api/photo-review",{cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if(!capability.ok)throw Error("Photo review service is temporarily unavailable. Use guided inspection instead.");
+      const config=await capability.json();
+      if(!config.configured)throw Error("Photo review is not configured yet. OPENAI_API_KEY is absent.");
       // Re-encode locally to remove embedded photo metadata such as GPS and reduce transfer size.
       const bitmap = await createImageBitmap(photo);
       const ratio = Math.min(1,1600/Math.max(bitmap.width,bitmap.height));

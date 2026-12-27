@@ -27,7 +27,12 @@ async function main(){
   await section.getByRole("button",{name:"Export local backup"}).click();
   const file=await downloading;
   assert.ok(file.suggestedFilename().startsWith("farmmind-workspace-"));
-  console.log("LOCAL BACKUP PASS: unauthenticated workspace exports a valid backup.");
+  page.once("dialog",dialog=>dialog.accept());
+  const reloaded=page.waitForNavigation({waitUntil:"domcontentloaded"});
+  await section.getByLabel("Import local backup").setInputFiles({name:"farmmind-backup.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,records:{"farmmind.saved-fields.v1":JSON.stringify([{id:"backup-test",name:"Restored test field",crop:"Wheat",latitude:30.19,longitude:71.47,savedAt:"2026-12-27T00:00:00Z"}])}}))});
+  await reloaded;
+  await page.getByText("Restored test field",{exact:true}).waitFor();
+  console.log("LOCAL BACKUP PASS: unauthenticated workspace exports and restores valid local fields.");
   console.log("ACCOUNT UI PASS: sign-in, registration and password reset forms render and navigate.");
  }finally{await browser.close();}
 }

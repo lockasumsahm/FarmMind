@@ -16,6 +16,10 @@ const reviewSchema = z.object({
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 4 * 1024 * 1024;
 
+export async function GET() {
+  return NextResponse.json({configured:Boolean(process.env.OPENAI_API_KEY)},{headers:{"Cache-Control":"no-store"}});
+}
+
 export async function POST(request: Request) {
   const limited = await rateLimitResponse(request,{bucket:"photo-review",limit:5,windowMs:60*60_000});
   if (limited) return limited;
