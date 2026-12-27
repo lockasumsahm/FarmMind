@@ -213,6 +213,7 @@ export default function FarmMindApp() {
   const [crop, setCrop] = useState("");
   const [plantingDate, setPlantingDate] = useState("");
   const [areaAcres, setAreaAcres] = useState("");
+  const [boundary, setBoundary] = useState<Array<{lat:number;lon:number}>>([]);
   const [variety, setVariety] = useState("");
   const [soilTexture, setSoilTexture] = useState("");
   const [irrigationMethod, setIrrigationMethod] = useState("");
@@ -224,7 +225,7 @@ export default function FarmMindApp() {
   const [searchError, setSearchError] = useState("");
   const [error, setError] = useState("");
   const [scan, setScan] = useState<FarmScan | null>(null);
-  const signature = JSON.stringify([latitude,longitude,crop,plantingDate,areaAcres,variety,soilTexture,irrigationMethod]);
+  const signature = JSON.stringify([latitude,longitude,crop,plantingDate,areaAcres,variety,soilTexture,irrigationMethod,boundary]);
   const currentSignature = useRef(signature);
   currentSignature.current = signature;
   const completedSignature = useRef("");
@@ -271,6 +272,7 @@ export default function FarmMindApp() {
         }
         setLatitude(nextLatitude.toFixed(6));
         setLongitude(nextLongitude.toFixed(6));
+        setBoundary([]);
         setSelectedPlace("Current device location");
         setPlaceQuery("Current device location");
         setPlaces([]);
@@ -312,6 +314,7 @@ export default function FarmMindApp() {
   function choosePlace(place: Place) {
     setLatitude(String(place.latitude));
     setLongitude(String(place.longitude));
+    setBoundary([]);
     setSelectedPlace([place.name, place.region].filter(Boolean).join(", "));
     setPlaceQuery([place.name, place.region].filter(Boolean).join(", "));
     setPlaces([]);
@@ -340,7 +343,8 @@ export default function FarmMindApp() {
           areaAcres: areaAcres.trim() ? Number(areaAcres) : null,
           variety: variety.trim() || null,
           soilTexture: soilTexture || null,
-          irrigationMethod: irrigationMethod || null
+          irrigationMethod: irrigationMethod || null,
+          boundary: boundary.length>=3 ? boundary : null
         })
       });
       const data = await response.json();
@@ -454,11 +458,11 @@ export default function FarmMindApp() {
               <div className="coordinate-grid">
                 <label>
                   <span className="field-label">LATITUDE</span>
-                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setSelectedPlace(""); setScan(null); }} placeholder="30.19" required />
+                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { setLatitude(event.target.value); setSelectedPlace(""); setBoundary([]); setScan(null); }} placeholder="30.19" required />
                 </label>
                 <label>
                   <span className="field-label">LONGITUDE</span>
-                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setSelectedPlace(""); setScan(null); }} placeholder="71.47" required />
+                  <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { setLongitude(event.target.value); setSelectedPlace(""); setBoundary([]); setScan(null); }} placeholder="71.47" required />
                 </label>
               </div>
               {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −60° to 60°.</p> : null}
@@ -554,7 +558,7 @@ export default function FarmMindApp() {
               </div>
             </div>
           </div>
-          {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
+          {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} onChange={setBoundary} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
           <FarmCompanion
             latitude={coordinatesValid ? latitudeNumber : null}
             longitude={coordinatesValid ? longitudeNumber : null}
@@ -568,6 +572,7 @@ export default function FarmMindApp() {
             onSelectField={(field) => {
               setLatitude(field.latitude.toFixed(6));
               setLongitude(field.longitude.toFixed(6));
+              setBoundary([]);
               setCrop(field.crop);
               setVariety(field.variety ?? "");
               setSoilTexture(field.soilTexture ?? "");
