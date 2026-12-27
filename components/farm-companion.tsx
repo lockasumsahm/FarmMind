@@ -114,6 +114,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Satellite imagery could not be loaded.");
+        if (controller.signal.aborted) return;
         setScenes(Array.isArray(data.scenes) ? data.scenes : []);
         if (typeof data.sourceUrl === "string") setSatelliteSource(data.sourceUrl);
         if (!data.scenes?.length) {
@@ -219,9 +220,9 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
       setPhotoError("Please choose a JPEG, PNG or WebP image.");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
+    if (file.size < 1 || file.size > 4 * 1024 * 1024) {
       setPhoto(null);
-      setPhotoError("The image must be smaller than 8 MB.");
+      setPhotoError("The image must be smaller than 4 MB.");
       return;
     }
     setPhoto(file);
@@ -237,15 +238,14 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
       const form = new FormData();
       form.append("image", photo);
       form.append("crop", crop || "Unknown crop");
-      if (latitude !== null) form.append("latitude", String(latitude));
-      if (longitude !== null) form.append("longitude", String(longitude));
+
 
       const response = await fetch("/api/photo-review", {
         method: "POST",
         body: form
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Photo review could not be completed.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || (response.status === 413 ? "The image is too large for the server." : "Photo review could not be completed."));
       setPhotoReview(data as PhotoReview);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Photo review could not be completed.";
@@ -316,7 +316,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
             <span className="module-icon"><Satellite size={18} /></span>
             <div>
               <strong>Satellite scene archive</strong>
-              <small>Sentinel-2 Level-2A · true colour · 10 m native bands</small>
+              <small>Sentinel-2 Level-2A · regional catalogue thumbnails</small>
             </div>
           </div>
           <a href={satelliteSource} target="_blank" rel="noreferrer">Catalogue <ExternalLink size={13} /></a>
@@ -339,8 +339,8 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
             {scenes.map((scene, index) => (
               <article className="satellite-scene" key={scene.id}>
                 <a className="satellite-image-link" href={scene.sceneUrl || scene.previewUrl} target="_blank" rel="noreferrer" aria-label={"Open satellite scene " + scene.id}>
-                  <img src={scene.previewUrl} alt={"Sentinel-2 satellite preview acquired " + formatDate(scene.date)} loading={index < 2 ? "eager" : "lazy"} />
-                  <span className="scene-image-label">SCENE {String(index + 1).padStart(2, "0")}</span>
+                  <img src={scene.previewUrl} alt={"Sentinel-2 satellite preview acquired " + formatDate(scene.date)} loading={index < 2 ? "eager" : "lazy"} onError={(event)=>{event.currentTarget.style.display="none";event.currentTarget.parentElement?.setAttribute("data-preview-failed","true");}} />
+                  <span className="scene-image-fallback">Preview unavailable · open scene metadata</span><span className="scene-image-label">SCENE {String(index + 1).padStart(2, "0")}</span>
                 </a>
                 <div className="scene-meta">
                   <div><strong>{formatDate(scene.date)}</strong><span>{scene.platform}</span></div>
@@ -360,7 +360,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
 
         <div className="satellite-footnote">
           <ShieldCheck size={14} />
-          <span>Contains modified Copernicus Sentinel data. Acquisition date and cloud cover are catalogue metadata. Scenes are not live video and may be affected by cloud or haze.</span>
+          <span>Contains modified Copernicus Sentinel data. Acquisition date and cloud cover are catalogue metadata. These thumbnails cover the surrounding satellite tile, not a cropped image of your farm. They are not live and may contain clouds.</span>
         </div>
       </section>
 
@@ -383,7 +383,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
               <>
                 <span className="photo-upload-icon"><ImagePlus size={24} /></span>
                 <strong>Choose or take a photograph</strong>
-                <span>JPEG, PNG or WebP · up to 8 MB</span>
+                <span>JPEG, PNG or WebP · up to 4 MB</span>
                 <span className="photo-browse"><Upload size={14} /> Select image</span>
               </>
             )}
@@ -391,6 +391,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
               type="file"
               accept="image/jpeg,image/png,image/webp"
               capture="environment"
+              disabled={photoBusy}
               onChange={(event) => choosePhoto(event.target.files?.[0] ?? null)}
             />
           </label>
@@ -398,7 +399,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
           {photo ? (
             <div className="photo-file-row">
               <span>{photo.name}</span>
-              <button type="button" onClick={() => choosePhoto(null)} aria-label="Remove selected photo"><X size={15} /></button>
+              <button type="button" onClick={() => choosePhoto(null)} disabled={photoBusy} aria-label="Remove selected photo"><X size={15} /></button>
             </div>
           ) : null}
 
