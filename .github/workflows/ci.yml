@@ -25,6 +25,8 @@ jobs:
         run: node --test tests/field-planning.test.cjs
       - name: Test MODIS quality screening
         run: node --test tests/modis-quality.test.cjs
+      - name: Inspect NASA MODIS quality-band API
+        run: node tests/modis-discovery.cjs
       - name: Discover FAO WaPOR public catalogue
         run: node tests/wapor-discovery.cjs
       - name: Build application
