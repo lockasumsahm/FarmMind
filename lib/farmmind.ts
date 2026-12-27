@@ -1,7 +1,8 @@
+import { getWaporRsm } from "@/lib/wapor";
 import { getSoilCoverage } from "@/lib/soil-coverage";
 import { qualityScreenModisNdvi, type ModisSubsetRow } from "@/lib/modis-quality";
 export type SourceStatus = {
-  id: "ndvi" | "weather" | "soil" | "solar";
+  id: "ndvi" | "weather" | "soil" | "solar" | "wapor";
   name: string;
   status: "available" | "partial" | "unavailable";
   detail: string;
@@ -62,6 +63,7 @@ export type FarmScan = {
     daysUsed: number;
   };
   climateHistory: Array<{date:string;meanC:number|null;maxC:number|null;minC:number|null;rainMm:number|null;humidityPct:number|null;windMps:number|null;solarKwhM2Day:number|null}>;
+  wapor: {relativeSoilMoistureFraction:number|null;relativeSoilMoisturePercent:number|null;date:string|null;updatedAt:string|null;resolutionM:number};
   dataCoverage: { availableSources:number; totalSources:number; percent:number };
   bulletin: {
     headline: string;
@@ -117,6 +119,14 @@ type SolarResult = {
   solar: FarmScan["solar"];
   history: FarmScan["climateHistory"];
   status: SourceStatus;
+};
+
+type WaporResult = {
+  fraction:number|null;
+  percent:number|null;
+  date:string|null;
+  updatedAt:string|null;
+  status:SourceStatus;
 };
 
 const DAY = 86_400_000;
@@ -469,6 +479,17 @@ async function getSoil(latitude: number, longitude: number): Promise<SoilResult>
   return {soil,status:sourceStatus("soil","ISRIC SoilGrids","unavailable","Neither the official WCS raster service nor the REST service returned usable soil values. No substitute measurements are inserted.",null,"https://docs.isric.org/globaldata/soilgrids/")};
 }
 
+async function getWapor(latitude:number,longitude:number):Promise<WaporResult> {
+  const result=await getWaporRsm(latitude,longitude);
+  return {
+    fraction:result.fraction,
+    percent:result.percent,
+    date:result.date,
+    updatedAt:result.updatedAt,
+    status:sourceStatus("wapor","FAO WaPOR relative root-zone soil moisture",result.status,result.detail,result.date,"https://www.fao.org/in-action/remote-sensing-for-water-productivity/wapor-data/en")
+  };
+}
+
 async function getSolar(latitude: number, longitude: number): Promise<SolarResult> {
   const now = new Date();
   const end = new Date(now.getTime() - 3 * DAY);
@@ -547,7 +568,8 @@ function calculateNdviTrend(series: Array<{date:string;ndvi:number}>): "rising"|
 function buildBulletin(
   ndvi: NdviResult,
   weather: WeatherResult,
-  soil: SoilResult
+  soil: SoilResult,
+  wapor: WaporResult
 ): FarmScan["bulletin"] {
   const latest = ndvi.series.length ? ndvi.series[ndvi.series.length - 1] : null;
   const trend = calculateNdviTrend(ndvi.series);
@@ -561,6 +583,7 @@ function buildBulletin(
   if (weather.temperatureMaxNext7dC !== null) facts.push("The forecast maximum over the next seven days is " + weather.temperatureMaxNext7dC.toFixed(1) + " °C.");
   if (weather.rainNext7dMm !== null) facts.push("Forecast precipitation over the next seven days totals " + weather.rainNext7dMm.toFixed(1) + " mm.");
   if (weather.soilRoot !== null) facts.push("Modelled 9–27 cm soil moisture is " + weather.soilRoot.toFixed(3) + " m³/m³.");
+  if (wapor.fraction !== null && wapor.percent !== null && wapor.date) facts.push("FAO WaPOR estimates relative root-zone moisture at " + wapor.percent.toFixed(1) + "% of the modelled wilting-point-to-field-capacity interval for the dekad beginning " + wapor.date + ". This is not volumetric soil water content.");
   if (soil.status.status === "unavailable") facts.push("Soil chemistry is not included because the SoilGrids feed did not return usable values.");
   const diagnosis = facts.length
     ? facts.join(" ") + " These are remote-sensing and modelled indicators, not direct field measurements."
@@ -609,17 +632,18 @@ function buildBulletin(
 }
 
 export async function runFarmScan(input: Input): Promise<FarmScan> {
-  const [ndvi, weather, soil, solar] = await Promise.all([
+  const [ndvi, weather, soil, solar, wapor] = await Promise.all([
     getNdvi(input.latitude, input.longitude),
     getWeather(input.latitude, input.longitude),
     getSoil(input.latitude, input.longitude),
-    getSolar(input.latitude, input.longitude)
+    getSolar(input.latitude, input.longitude),
+    getWapor(input.latitude, input.longitude)
   ]);
 
   const latest = ndvi.series.length ? ndvi.series[ndvi.series.length - 1] : null;
   const previous = ndvi.series.length > 1 ? ndvi.series[ndvi.series.length - 2] : null;
   const trend = calculateNdviTrend(ndvi.series);
-  const sources = [ndvi.status, weather.status, soil.status, solar.status];
+  const sources = [ndvi.status, weather.status, soil.status, solar.status, wapor.status];
   const availableSources = sources.filter(source=>source.status!=="unavailable").length;
   const dataCoverage = {
     availableSources,
@@ -664,8 +688,9 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
     soil: soil.soil,
     solar: solar.solar,
     climateHistory: solar.history,
+    wapor:{relativeSoilMoistureFraction:wapor.fraction,relativeSoilMoisturePercent:wapor.percent,date:wapor.date,updatedAt:wapor.updatedAt,resolutionM:300},
     dataCoverage,
-    bulletin: buildBulletin(ndvi, weather, soil),
+    bulletin: buildBulletin(ndvi, weather, soil, wapor),
     sources,
     generatedAt: new Date().toISOString()
   };
