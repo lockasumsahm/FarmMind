@@ -1,2 +1,101 @@
 # FarmMind
-FarmMind AI gives farmers instant, AI-written crop advice using live satellite, weather, soil, and sunlight data for any field—no login needed.
+
+**Field intelligence, grounded in public data.**
+
+FarmMind is a coordinate-based agricultural screening tool. A user selects a real place or enters latitude and longitude, chooses a crop, and requests a field scan. The server queries public earth-observation, weather, soil and solar datasets, calculates transparent heuristic indicators, and returns a field bulletin.
+
+FarmMind does not use demo measurements, seeded farm records, synthetic sensor readings or default scores. If a provider returns no usable data, the corresponding value stays unavailable.
+
+## Stack
+
+- Next.js App Router
+- React 19 and TypeScript
+- Tailwind CSS v4 with a small custom editorial design system
+- Zod request validation
+- Lucide icons
+- Server-side public API requests
+- Optional OpenAI narrative synthesis
+
+## Data sources
+
+| Signal | Provider | What FarmMind requests |
+| --- | --- | --- |
+| Vegetation | NASA ORNL DAAC MODIS MOD13Q1 | 250 m, 16-day NDVI composites over a rolling 96-day window |
+| Weather | Open-Meteo Forecast API | Current temperature and wind, hourly precipitation/VPD/soil moisture, daily temperature and precipitation |
+| Soil | ISRIC SoilGrids v2 | Topsoil properties at 0–5 cm, when the service responds |
+| Solar | NASA POWER | Daily all-sky surface shortwave radiation |
+
+All external measurements are fetched by the server at scan time. Source status, source links and the latest available observation date are included in each report.
+
+### Important source availability note
+
+ISRIC currently publishes a notice that the SoilGrids REST API is temporarily paused while service issues are addressed. FarmMind still attempts the documented endpoint, but reports the source as unavailable when it does not respond. Soil chemistry values and nutrition scores are never substituted with sample data.
+
+- [NASA ORNL MODIS subsetting service](https://modis.ornl.gov/)
+- [Open-Meteo API documentation](https://open-meteo.com/en/docs)
+- [ISRIC SoilGrids status and documentation](https://www.isric.org/explore/soilgrids)
+- [NASA POWER API documentation](https://power.larc.nasa.gov/docs/services/api/)
+
+## Data integrity rules
+
+1. A scan is tied to the submitted coordinates. A place search returns geocoded coordinates; it does not claim to identify a property boundary.
+2. MODIS NDVI is a 16-day composite product, not a live satellite image.
+3. Open-Meteo soil moisture and VPD are modelled values, not readings from an installed farm sensor.
+4. SoilGrids values are gridded predictions, not a laboratory sample from the selected field.
+5. Missing provider data remains null. The interface displays an em dash or an unavailable source state.
+6. The overall index is displayed only when at least three of the five component indicators can be calculated. The available component weights are normalised; missing indicators are not treated as zero.
+7. Pest presence is not detected by these APIs and is never represented as a measured pest score.
+8. FarmMind does not generate a yield prediction from these inputs.
+
+## Scoring model
+
+The scores are screening heuristics, not validated crop-specific agronomic thresholds.
+
+- **Vegetation:** clamp(round((NDVI − 0.2) / 0.65 × 100), 5, 100).
+- **Water:** modelled root-zone soil moisture × 250; add 10 when seven-day forecast rain exceeds 40 mm; subtract 10 when VPD exceeds 2 kPa; clamp to 5–100.
+- **Climate:** 100 − (forecast heat days × 15) − max(0, forecast maximum temperature − 38) × 3; clamp to 5–100.
+- **Nutrition:** calculated only when SoilGrids returns nitrogen in recognised g/kg units. Base 30 + round(nitrogen × 0.35) − round(abs(pH − 6.5) × 8), clamped to 10–100.
+- **Weather pressure:** a weather-condition proxy starting at 80, reduced for the specified hot/wet and low-VPD conditions. It is not a pest count or disease diagnosis.
+- **Composite:** weighted average of available component indicators using weights 0.30, 0.25, 0.20, 0.15 and 0.10. The remaining weights are normalised when one or more inputs are missing. At least three indicators are required.
+
+The formulas are visible in **lib/farmmind.ts**. Change them only with a documented agronomic rationale and appropriate validation.
+
+## Optional AI synthesis
+
+The live-data scan and deterministic bulletin work without an AI key.
+
+To enable AI-assisted wording, set a server-side **OPENAI_API_KEY**. The AI is asked to rewrite the returned evidence into cautious language. It does not calculate the scores, supply missing values or make a yield estimate. If the key is missing, the provider is unavailable or the response fails validation, the deterministic bulletin is retained.
+
+Never put a secret in a client-side variable, source file, commit, or public repository.
+
+## Run locally
+
+1. Install Node.js 20 or newer.
+2. Install dependencies with **npm install**.
+3. Copy **.env.example** to **.env.local** if you want optional AI wording.
+4. Start the development server with **npm run dev**.
+5. Open the local address printed by Next.js.
+
+The application works without environment variables. Public data provider availability is outside the application's control.
+
+## Deploy
+
+The project is compatible with Vercel's Next.js deployment flow:
+
+1. Import this GitHub repository into Vercel.
+2. Keep the framework preset as Next.js.
+3. Optionally add **OPENAI_API_KEY** and **OPENAI_MODEL** as server-side environment variables.
+4. Add **NEXT_PUBLIC_SITE_URL** with the real deployed canonical URL to enable the sitemap and canonical metadata.
+5. Deploy.
+
+Do not commit **.env.local** or any real API key.
+
+## Routes
+
+- **/** — FarmMind application
+- **/api/geocode?q=...** — Open-Meteo place search
+- **/api/scan** — validated field scan
+
+## Scope and limitations
+
+FarmMind is an early decision-support layer. A 250 m satellite pixel may include land outside a small field. Gridded soil and modelled weather values can differ from on-site conditions. Cloud cover, data latency, provider outages and model uncertainty can affect coverage. Confirm important decisions with field observations, local weather services and qualified agronomic advice.
