@@ -2,7 +2,7 @@
 
 **Field intelligence, grounded in public data.**
 
-FarmMind is a coordinate-based agricultural screening tool. A user selects a real place or enters latitude and longitude, chooses a crop, and requests a field scan. The server queries public earth-observation, weather, soil and solar datasets, calculates transparent heuristic indicators, and returns a field bulletin.
+FarmMind is a coordinate-based agricultural screening tool. A user selects a real place or enters latitude and longitude, chooses a crop, and requests a field scan. The server queries public earth-observation, weather, soil and solar datasets, preserves their original units and timestamps, and returns a source-linked field bulletin.
 
 FarmMind does not use demo measurements, seeded farm records, synthetic sensor readings or default scores. If a provider returns no usable data, the corresponding value stays unavailable.
 
@@ -23,10 +23,10 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 
 | Signal | Provider | What FarmMind requests |
 | --- | --- | --- |
-| Vegetation | NASA ORNL DAAC MODIS MOD13Q1 | 250 m, 16-day NDVI composites over a rolling 96-day window |
+| Vegetation | NASA ORNL DAAC MODIS MOD13Q1 | 250 m, 16-day NDVI composites over a rolling 96-day window; only pixel-reliability class 0 is retained |
 | Weather | Open-Meteo Forecast API | Current temperature and wind, hourly precipitation/VPD/soil moisture, daily temperature, precipitation and FAO reference evapotranspiration (ET₀) |
 | Soil | ISRIC SoilGrids v2 | Topsoil properties at 0–5 cm, when the service responds |
-| Solar | NASA POWER | Daily all-sky surface shortwave radiation |
+| Agroclimate and solar | NASA POWER Daily API | Daily mean/min/max temperature, precipitation, relative humidity, 2 m wind and all-sky solar radiation; UTC dates and a recent 30-day window |
 
 All external measurements are fetched by the server at scan time. Source status, source links and the latest available observation date are included in each report.
 
@@ -52,22 +52,16 @@ ISRIC has paused its beta SoilGrids REST service. FarmMind first requests the of
 3. Open-Meteo soil moisture and VPD are modelled values, not readings from an installed farm sensor.
 4. SoilGrids values are gridded predictions, not a laboratory sample from the selected field.
 5. Missing provider data remains null. The interface displays an em dash or an unavailable source state.
-6. The overall index is displayed only when at least three of the five component indicators can be calculated. The available component weights are normalised; missing indicators are not treated as zero.
+6. FarmMind does not generate a composite crop-health, nutrient, drought, disease or yield score from these mixed-resolution datasets. The coverage percentage reports only how many source feeds returned usable data.
 7. Pest presence is not detected by these APIs and is never represented as a measured pest score.
 8. FarmMind does not generate a yield prediction from these inputs.
 
-## Scoring model
+## Interpretation policy
 
-The scores are screening heuristics, not validated crop-specific agronomic thresholds.
+FarmMind displays source measurements in their reported units and keeps provider metadata visible. It does not turn NDVI, modelled soil moisture, gridded soil chemistry or generic weather thresholds into a crop-health score. A falling NDVI trend is a prompt for field inspection, not proof of stress. Irrigation and nutrient decisions require crop stage, local soil conditions and field verification.
 
-- **Vegetation:** clamp(round((NDVI − 0.2) / 0.65 × 100), 5, 100).
-- **Water:** modelled root-zone soil moisture × 250; add 10 when seven-day forecast rain exceeds 40 mm; subtract 10 when VPD exceeds 2 kPa; clamp to 5–100.
-- **Climate:** 100 − (forecast heat days × 15) − max(0, forecast maximum temperature − 38) × 3; clamp to 5–100.
-- **Nutrition:** calculated only when SoilGrids returns nitrogen in recognised g/kg units. Base 30 + round(nitrogen × 0.35) − round(abs(pH − 6.5) × 8), clamped to 10–100.
-- **Weather pressure:** a weather-condition proxy starting at 80, reduced for the specified hot/wet and low-VPD conditions. It is not a pest count or disease diagnosis.
-- **Composite:** weighted average of available component indicators using weights 0.30, 0.25, 0.20, 0.15 and 0.10. The remaining weights are normalised when one or more inputs are missing. At least three indicators are required.
+The data-coverage percentage counts source feeds marked available or partial. It measures data availability, not farm performance.
 
-The formulas are visible in **lib/farmmind.ts**. Change them only with a documented agronomic rationale and appropriate validation.
 
 ## Crop intelligence
 
@@ -88,11 +82,11 @@ The crop knowledge references include the [Punjab Agriculture Department crop pr
 
 ## GPS and field photographs
 
-The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt, and browser geolocation generally requires HTTPS (or localhost). FarmMind uses the returned point for the requested scan and does not run continuous location tracking.
+The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt, and browser geolocation generally requires HTTPS (or localhost). FarmMind uses the returned point for the requested scan and does not run continuous location tracking. MODIS, weather, soil and imagery responses are cached server-side according to each provider's update cadence to reduce repeated upstream requests.
 
 The field book can save up to 12 farm locations in the current browser's local storage. It is local to that browser and device; there is no account sync or cloud backup. Crop checklists and up to 50 field journal entries per field-and-crop combination are also saved locally; clearing browser data removes them. The generated field report can be printed or saved as PDF using the browser print dialog.
 
-The satellite gallery searches for real Sentinel-2 L2A acquisitions around the selected point. Scene dates and cloud-cover values come from the STAC catalogue. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
+The satellite gallery searches public STAC catalogues for real Sentinel-2 L2A acquisitions around the selected point. Scene dates and cloud-cover values come from catalogue metadata. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
 
 The seven-day weather outlook also includes FAO-56 reference evapotranspiration (ET₀). This is a reference value for well-watered grass, not a crop-specific irrigation prescription or a direct measurement of field water use.
 
@@ -100,7 +94,7 @@ The crop photo reviewer accepts JPEG, PNG and WebP images up to 4 MB. It is opti
 
 ## API credentials and free access
 
-NASA MODIS ORNL, NASA POWER and Earth Search use public endpoints without developer keys. Open-Meteo forecast/geocoding uses its free non-commercial service, subject to provider terms and quotas. SoilGrids uses public WCS and REST services. Map tiles are subject to OpenStreetMap's usage policy. Do not assume these services offer guaranteed availability or unrestricted commercial use.
+NASA MODIS ORNL, NASA POWER and the public Earth Search catalogue use endpoints without developer keys. Open-Meteo forecast/geocoding uses its free non-commercial service, subject to provider terms and quotas. SoilGrids uses public WCS and REST services. Map tiles are subject to OpenStreetMap's usage policy. Do not assume these services offer guaranteed availability or unrestricted commercial use.
 
 The main scan and field bulletin do not require or send requests to an AI provider. Photo preview and crop guides work without a key; optional AI-assisted photo review requires a separately configured OPENAI_API_KEY and may incur charges. Never put secrets in source code or public environment variables. No paid service is automatically enabled.
 
