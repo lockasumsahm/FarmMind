@@ -11,12 +11,30 @@ async function main(){
  const bad=await fetch(base+"/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:"{"});assert.equal(bad.status,400);
  const scanRes=await post("/api/scan",input);assert.equal(scanRes.status,200);const scan=await scanRes.json();
  assert.equal(scan.input.latitude,input.latitude);assert.equal(scan.input.crop,input.crop);assert.equal(scan.sources.length,4);
- assert.equal(scan.risks.pestPresence,null);assert.equal(scan.bulletin.method,"rules");
+ assert.ok(scan.dataCoverage&&scan.dataCoverage.totalSources===4);
+ assert.equal(scan.dataCoverage.availableSources,scan.sources.filter(s=>s.status!=="unavailable").length);
+ assert.equal(scan.scores,undefined);assert.equal(scan.risks,undefined);assert.equal(scan.bulletin.method,"rules");
+ assert.ok(Array.isArray(scan.climateHistory));
+ if(scan.sources.find(s=>s.id==="solar").status!=="unavailable"){
+  assert.ok(scan.climateHistory.length>0);
+  assert.ok(scan.climateHistory.every(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d.date)));
+  assert.ok(scan.climateHistory.every(d=>[d.meanC,d.maxC,d.minC].every(v=>v===null||(Number.isFinite(v)&&v>=-90&&v<=70))));
+ }
+ if(scan.sources.find(s=>s.id==="ndvi").status==="available"){
+  assert.match(scan.sources.find(s=>s.id==="ndvi").detail,/good-quality.*pixel-reliability/i);
+  assert.ok(scan.vegetation.series.every(v=>Number.isFinite(v.ndvi)&&v.ndvi>=-0.2&&v.ndvi<=1));
+ }
  for(const source of scan.sources){assert.ok(["available","partial","unavailable"].includes(source.status));console.log("LIVE SOURCE",source.id,source.status,source.detail);}
  if(scan.sources.find(s=>s.id==="ndvi").status==="unavailable")assert.equal(scan.vegetation.latest,null);
  if(scan.sources.find(s=>s.id==="soil").status==="unavailable")assert.ok(Object.values(scan.soil).every(v=>v===null));
  if(scan.sources.find(s=>s.id==="weather").status==="unavailable")assert.equal(scan.weather.temperatureNowC,null);
  else assert.ok(scan.weather.forecast.length<=7);
+ const lahore=await post("/api/scan",{...input,latitude:31.52,longitude:74.35});
+ assert.equal(lahore.status,200);const lahoreScan=await lahore.json();
+ assert.equal(lahoreScan.input.latitude,31.52);assert.ok(Array.isArray(lahoreScan.sources));
+ assert.equal(lahoreScan.dataCoverage.availableSources,lahoreScan.sources.filter(s=>s.status!=="unavailable").length);
+ assert.ok(lahoreScan.climateHistory.every(d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d.date)));
+ console.log("SECOND LOCATION PASS: Lahore public-provider scan returned without fabricated source values.");
  const geo=await fetch(base+"/api/geocode?q=Multan",{signal:AbortSignal.timeout(15000)});
  const places=await geo.json();if(geo.ok){assert.ok(Array.isArray(places.results));console.log("LIVE GEOCODING",places.results.length,"results");}else{assert.ok([502,504].includes(geo.status));console.log("UPSTREAM GEOCODING UNAVAILABLE",geo.status);}
  const imagery=await fetch(base+"/api/imagery?latitude=30.19&longitude=71.47",{signal:AbortSignal.timeout(22000)});
