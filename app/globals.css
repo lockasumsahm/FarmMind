@@ -991,3 +991,126 @@ button { color: inherit; }
   .satellite-grid { grid-template-columns: 1fr; }
   .scene-meta { align-items: center; }
 }
+
+
+/* Local field book */
+.fieldbook-module {
+  margin: 0 0 16px;
+  padding: 22px;
+  border: 1px solid var(--rule);
+  background: #eeece3;
+}
+.fieldbook-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 22px;
+}
+.fieldbook-head h3 { margin: 8px 0 5px; font: 29px/1 var(--serif); }
+.fieldbook-head p { margin: 0; color: var(--ink-soft); font-size: 9px; line-height: 1.6; }
+.fieldbook-save { display: flex; gap: 7px; min-width: min(390px, 48%); }
+.fieldbook-save input {
+  min-width: 0;
+  flex: 1;
+  height: 39px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  outline: 0;
+  background: var(--paper-strong);
+  font-size: 10px;
+}
+.fieldbook-save input:focus { border-color: var(--sage); }
+.fieldbook-save button {
+  padding: 0 12px;
+  border: 0;
+  background: var(--sage-dark);
+  color: white;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fieldbook-save button:disabled { opacity: .4; cursor: not-allowed; }
+.fieldbook-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-top: 18px; }
+.fieldbook-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper-strong);
+}
+.fieldbook-item-main { flex: 1; min-width: 0; }
+.fieldbook-item-main strong, .fieldbook-item-main span, .fieldbook-item-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fieldbook-item-main strong { font-size: 10px; }
+.fieldbook-item-main span { margin-top: 4px; color: var(--ink-soft); font-size: 8px; }
+.fieldbook-item-main small { margin-top: 3px; color: var(--ink-faint); font: 7px var(--mono); }
+.fieldbook-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  cursor: pointer;
+  font-size: 8px;
+  white-space: nowrap;
+}
+.fieldbook-open:hover { background: var(--sage-pale); }
+.fieldbook-remove {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.fieldbook-remove:hover { color: var(--terra); }
+.fieldbook-empty { padding: 17px 0 0; color: var(--ink-faint); font-size: 9px; }
+.fieldbook-privacy { display: flex; align-items: center; gap: 6px; margin-top: 13px; color: var(--ink-faint); font-size: 8px; }
+.fieldbook-privacy svg { color: var(--sage); }
+.fieldbook-error { margin: 10px 0 0; color: var(--terra); font-size: 9px; }
+
+/* Daily reference evapotranspiration and rainfall outlook */
+.forecast-table { margin: 3px 0 17px; padding: 13px 0 0; border-top: 1px solid var(--rule); }
+.forecast-table-heading { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+.forecast-table-heading strong { font-size: 9px; }
+.forecast-table-heading span { color: var(--ink-faint); font: 7px var(--mono); }
+.forecast-row {
+  display: grid;
+  grid-template-columns: 1.1fr .5fr 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(23,35,28,.07);
+  color: var(--ink-soft);
+  font: 8px var(--mono);
+}
+.forecast-row > strong { color: var(--ink); font-size: 10px; font-weight: 600; }
+.forecast-row > span:nth-child(3) { display: inline-flex; align-items: center; gap: 4px; }
+.forecast-row svg { color: var(--sage); }
+.forecast-empty { color: var(--ink-faint); font-size: 8px; line-height: 1.6; }
+.report-action-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 700px) {
+  .fieldbook-module { padding: 16px; }
+  .fieldbook-head { align-items: flex-start; flex-direction: column; gap: 15px; }
+  .fieldbook-save { width: 100%; min-width: 0; }
+  .fieldbook-list { grid-template-columns: 1fr; }
+  .forecast-row { grid-template-columns: 1fr .45fr 1fr 1fr; gap: 5px; font-size: 7px; }
+  .report-action-buttons { width: 100%; }
+}
+@media print {
+  @page { margin: 12mm; }
+  body { background: white !important; color: #17231c !important; }
+  .site-header, .hero-section, .trust-strip, .workspace-section, .method-section, .site-footer, .loading-section, .report-actions { display: none !important; }
+  .report-section { display: block !important; max-width: none; padding: 0; }
+  .report-hero, .health-card { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report-card, .score-tile, .source-row, .risk-line { break-inside: avoid; }
+  .report-grid, .score-section, .sources-section { break-inside: avoid; }
+  a { text-decoration: none; }
+}
