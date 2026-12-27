@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import type { FarmScan, SourceStatus } from "@/lib/farmmind";
 import FarmCompanion from "@/components/farm-companion";
+import { CropIntelligence, CropLibrary } from "@/components/crop-intelligence";
 
 type Place = {
   id?: number;
@@ -385,6 +386,7 @@ export default function FarmMindApp() {
         </a>
         <nav className="header-nav">
           <a href="#field-evidence">Field evidence</a>
+          <a href="#crop-library">Crop library</a>
           <a href="#method">Methodology</a>
           <a href="#sources">Data sources</a>
           <span className="live-indicator"><span /> PUBLIC DATA MODE</span>
@@ -593,6 +595,20 @@ export default function FarmMindApp() {
               </div>
             </div>
 
+            <CropIntelligence
+              crop={scan.input.crop}
+              plantingDate={scan.input.plantingDate}
+              region={selectedPlace}
+              weather={{
+                temperatureMaxNext7dC: scan.weather.temperatureMaxNext7dC,
+                rainNext7dMm: scan.weather.rainNext7dMm,
+                referenceEt0Next7dMm: scan.weather.referenceEt0Next7dMm,
+                soilRoot: scan.weather.soilRoot
+              }}
+              soil={scan.soil}
+              vegetationTrend={scan.vegetation.trend}
+            />
+
             <div className="score-section">
               <div className="subsection-heading"><div><span className="eyebrow">SIGNAL SCORES</span><h3>What the data supports.</h3></div><span className="method-note">0–100 · heuristic indicators</span></div>
               <div className="score-grid">
@@ -704,6 +720,14 @@ export default function FarmMindApp() {
             </div>
           </section>
         ) : null}
+
+        <CropLibrary
+          onChooseCrop={(nextCrop) => {
+            setCrop(nextCrop);
+            setScan(null);
+            document.getElementById("scan")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        />
 
         <section className="method-section" id="method">
           <div className="method-heading">
