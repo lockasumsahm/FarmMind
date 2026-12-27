@@ -25,6 +25,7 @@ type PriceRow = {
 };
 
 function finite(value:unknown):number|null {
+  if(value===null||value===undefined||value==="")return null;
   const number=typeof value==="number"?value:Number(value);
   return Number.isFinite(number)&&number>=0?number:null;
 }
