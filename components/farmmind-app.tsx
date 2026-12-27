@@ -20,6 +20,7 @@ import {
   Globe2,
   Leaf,
   LoaderCircle,
+  LocateFixed,
   MapPin,
   Search,
   ShieldCheck,
@@ -31,6 +32,7 @@ import {
   X
 } from "lucide-react";
 import type { FarmScan, SourceStatus } from "@/lib/farmmind";
+import FarmCompanion from "@/components/farm-companion";
 
 type Place = {
   id?: number;
@@ -248,6 +250,8 @@ export default function FarmMindApp() {
   const [showDetails, setShowDetails] = useState(false);
   const [searching, setSearching] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState("");
   const [searchError, setSearchError] = useState("");
   const [error, setError] = useState("");
   const [scan, setScan] = useState<FarmScan | null>(null);
@@ -274,6 +278,44 @@ export default function FarmMindApp() {
     return "https://www.openstreetmap.org/export/embed.html?bbox=" + encodeURIComponent(bbox)
       + "&layer=mapnik&marker=" + latitudeNumber + "," + longitudeNumber;
   }, [coordinatesValid, latitudeNumber, longitudeNumber]);
+
+  function useCurrentLocation() {
+    if (!("geolocation" in navigator)) {
+      setGpsError("This browser does not provide location access. Search for a place or enter coordinates instead.");
+      return;
+    }
+    setGpsLoading(true);
+    setGpsError("");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const nextLatitude = position.coords.latitude;
+        const nextLongitude = position.coords.longitude;
+        if (nextLatitude < -60 || nextLatitude > 60) {
+          setGpsError("This version supports field scans between 60° south and 60° north. You can still enter coordinates manually.");
+          setGpsLoading(false);
+          return;
+        }
+        setLatitude(nextLatitude.toFixed(6));
+        setLongitude(nextLongitude.toFixed(6));
+        setSelectedPlace("Current device location");
+        setPlaceQuery("Current device location");
+        setPlaces([]);
+        setScan(null);
+        setError("");
+        setGpsLoading(false);
+      },
+      (locationError) => {
+        const message = locationError.code === locationError.PERMISSION_DENIED
+          ? "Location permission was not granted. You can still search for your farm or enter coordinates."
+          : locationError.code === locationError.TIMEOUT
+            ? "Your device took too long to return a location. Try again or enter coordinates manually."
+            : "Your device location is unavailable. Check device location settings or enter coordinates manually.";
+        setGpsError(message);
+        setGpsLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 }
+    );
+  }
 
   async function searchPlaces() {
     if (placeQuery.trim().length < 2) return;
@@ -342,6 +384,7 @@ export default function FarmMindApp() {
           <span className="brand-edition">FIELD INTELLIGENCE</span>
         </a>
         <nav className="header-nav">
+          <a href="#field-evidence">Field evidence</a>
           <a href="#method">Methodology</a>
           <a href="#sources">Data sources</a>
           <span className="live-indicator"><span /> PUBLIC DATA MODE</span>
@@ -404,6 +447,14 @@ export default function FarmMindApp() {
                   {searching ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
                 </button>
               </div>
+              <div className="location-actions">
+                <button type="button" className="gps-button" onClick={useCurrentLocation} disabled={gpsLoading}>
+                  {gpsLoading ? <LoaderCircle className="spin" size={15} /> : <LocateFixed size={15} />}
+                  {gpsLoading ? "Finding device location…" : "Use my current location"}
+                </button>
+                <span>Location is requested only after you press this button.</span>
+              </div>
+              {gpsError ? <p className="inline-message">{gpsError}</p> : null}
               {searchError ? <p className="inline-message">{searchError}</p> : null}
               {places.length ? (
                 <div className="place-results">
@@ -492,6 +543,11 @@ export default function FarmMindApp() {
               </div>
             </div>
           </div>
+          <FarmCompanion
+            latitude={coordinatesValid ? latitudeNumber : null}
+            longitude={coordinatesValid ? longitudeNumber : null}
+            crop={crop}
+          />
           {error ? <div className="error-banner"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span></div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}
         </section>
 
@@ -505,7 +561,7 @@ export default function FarmMindApp() {
         {scan ? (
           <section className="report-section" id="scan-report">
             <div className="report-topline">
-              <div><div className="eyebrow"><span>03</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
+              <div><div className="eyebrow"><span>04</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
               <div className="report-timestamp"><Clock3 size={14} /> Generated {localTimestamp(scan.generatedAt)}</div>
             </div>
 
@@ -626,7 +682,7 @@ export default function FarmMindApp() {
 
         <section className="method-section" id="method">
           <div className="method-heading">
-            <div className="eyebrow"><span>08</span> THE METHOD</div>
+            <div className="eyebrow"><span>09</span> THE METHOD</div>
             <h2>Evidence in.<br /><em>Interpretation out.</em></h2>
             <p>FarmMind does not claim to replace a field visit, soil laboratory or local agronomist. It assembles public datasets into a transparent first read.</p>
           </div>
