@@ -5,8 +5,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const inputSchema = z.object({
-  latitude: z.coerce.number().finite().min(-60).max(60),
-  longitude: z.coerce.number().finite().min(-180).max(180)
+  latitude: z.string().trim().min(1).pipe(z.coerce.number().finite().min(-60).max(60)),
+  longitude: z.string().trim().min(1).pipe(z.coerce.number().finite().min(-180).max(180))
 });
 
 type StacAsset = { href?: string; roles?: string[]; title?: string };
@@ -81,8 +81,8 @@ export async function GET(request: Request) {
         const datetimeValue = feature.properties?.datetime;
         return {
           id: feature.id ?? "",
-          date: typeof datetimeValue === "string" ? datetimeValue : null,
-          cloudCover: typeof cloud === "number" && Number.isFinite(cloud) ? cloud : null,
+          date: typeof datetimeValue === "string" && Number.isFinite(Date.parse(datetimeValue)) ? datetimeValue : null,
+          cloudCover: typeof cloud === "number" && Number.isFinite(cloud) && cloud >= 0 && cloud <= 100 ? cloud : null,
           platform: feature.properties?.platform ?? feature.properties?.constellation ?? "Sentinel-2",
           previewUrl,
           sceneUrl
@@ -101,12 +101,12 @@ export async function GET(request: Request) {
       searchedFrom: start.toISOString(),
       searchedTo: end.toISOString(),
       provider: "Copernicus Sentinel-2 L2A via Element 84 Earth Search",
-      resolution: "10 m native true-colour bands",
+      resolution: "Catalogue thumbnails; not field-resolution imagery",
       attribution: "Contains modified Copernicus Sentinel data",
       sourceUrl: "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a"
     }, {
       headers: {
-        "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff"
       }
     });
