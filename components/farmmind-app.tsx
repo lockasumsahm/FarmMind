@@ -333,7 +333,7 @@ export default function FarmMindApp() {
     setSearchError("");
     setPlaces([]);
     try {
-      const response = await fetch("/api/geocode?q=" + encodeURIComponent(placeQuery.trim()));
+      const response = await fetch("/api/geocode?q=" + encodeURIComponent(placeQuery.trim()), {signal: AbortSignal.timeout(12_000)});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Place search failed.");
       setPlaces(data.results ?? []);
@@ -365,6 +365,7 @@ export default function FarmMindApp() {
     setScan(null);
     try {
       const response = await fetch("/api/scan", {
+        signal: AbortSignal.timeout(55_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -459,7 +460,7 @@ export default function FarmMindApp() {
               <label className="field-label" htmlFor="place-search">PLACE SEARCH</label>
               <div className="place-search">
                 <Search size={17} />
-                <input id="place-search" value={placeQuery} onChange={(event) => setPlaceQuery(event.target.value)} placeholder="City, district or village" autoComplete="off" />
+                <input id="place-search" value={placeQuery} onChange={(event) => setPlaceQuery(event.target.value)} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();if(!searching)void searchPlaces();}}} placeholder="City, district or village" autoComplete="off" />
                 <button type="button" onClick={() => void searchPlaces()} disabled={searching || placeQuery.trim().length < 2} aria-label="Search places">
                   {searching ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
                 </button>
@@ -638,7 +639,7 @@ export default function FarmMindApp() {
                 <h2>{scan.bulletin.headline}</h2>
                 <p>{scan.bulletin.diagnosis}</p>
                 <div className="bulletin-method">
-                  {scan.aiStatus === "used" ? <><CheckCircle2 size={14} /> AI-assisted wording · scores remain deterministic</> : scan.aiStatus === "unavailable" ? <><Activity size={14} /> AI provider unavailable · deterministic bulletin retained</> : <><Activity size={14} /> Rule-based interpretation · no AI key configured</>}
+                  <><Activity size={14} /> Rule-based interpretation · no AI-generated measurements</>
                 </div>
               </div>
               <div className="health-card">
@@ -801,7 +802,7 @@ export default function FarmMindApp() {
             <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>MODIS vegetation composites provide a repeatable signal of canopy greenness at 250 m resolution.</p></div></article>
             <article><span>02</span><div><CloudSun size={19} /><h3>Contextualise</h3><p>Hourly and daily weather forecasts add temperature, rainfall, VPD and modelled soil moisture context.</p></div></article>
             <article><span>03</span><div><Sprout size={19} /><h3>Characterise</h3><p>SoilGrids provides mapped soil properties when its public service is available. No laboratory result is implied.</p></div></article>
-            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>Deterministic heuristics produce transparent screening scores. Optional AI only assists with wording.</p></div></article>
+            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>Deterministic heuristics produce transparent screening scores. The field bulletin is generated from deterministic rules.</p></div></article>
           </div>
         </section>
       </main>
