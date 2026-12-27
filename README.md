@@ -23,7 +23,7 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 
 | Signal | Provider | What FarmMind requests |
 | --- | --- | --- |
-| Vegetation | NASA ORNL DAAC MODIS MOD13Q1 | 250 m, 16-day NDVI composites over a rolling 96-day window; only pixel-reliability class 0 is retained |
+| Vegetation | Copernicus Sentinel-2 L2A via Earth Search; NASA ORNL DAAC MODIS fallback | 10 m red/NIR point NDVI with 20 m Sen2Cor clear-land screening; if no valid Sentinel pixel is available, 250 m MOD13Q1 NDVI is used with pixel-reliability class 0 only |
 | Weather | Open-Meteo Forecast API | Current temperature and wind, hourly precipitation/VPD/soil moisture, daily temperature, precipitation and FAO reference evapotranspiration (ET₀) |
 | Soil | ISRIC SoilGrids v2 WCS | Topsoil pH, nitrogen, clay, sand and CEC at 0–5 cm, when raster cells are available |
 | Relative root-zone moisture | FAO WaPOR v3 L1-RSM-D | Global 300 m dekadal relative soil-moisture fraction, sampled from the latest Cloud Optimized GeoTIFF with HTTP byte ranges |
@@ -31,11 +31,12 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 
 All external measurements are fetched by the server at scan time. Source status, source links and the latest available observation date are included in each report.
 
-FarmMind also searches the public Earth Search STAC catalogue for Sentinel-2 L2A scenes intersecting the selected point. The imagery gallery displays the catalogue thumbnail, acquisition timestamp and cloud-cover metadata returned for each scene. It does not create synthetic imagery or describe a satellite acquisition as live video. Earth Search is a best-effort public service and does not provide a production availability guarantee.
+FarmMind uses the public Earth Search STAC catalogue for both its imagery gallery and its primary vegetation pipeline. For NDVI, it samples red (B04) and near-infrared (B08) Sentinel-2 L2A Cloud Optimized GeoTIFFs at the selected coordinate, applies each asset's published scale/offset, and screens the point using the 20 m Sen2Cor SCL band. Only clear vegetation or bare-soil classes are retained; cloud, shadow, water, snow and no-data are rejected. This is a single 10 m point sample, not a whole-field average. If Sentinel-2 has no valid pixel, FarmMind attempts the quality-screened MODIS fallback. The imagery gallery separately displays catalogue thumbnails and acquisition metadata; it does not create synthetic imagery or describe a satellite acquisition as live video. Earth Search is a best-effort public service and does not provide a production availability guarantee.
 
 - [Earth Search STAC API](https://earth-search.aws.element84.com/v1/)
 - [Earth Search service and asset notes](https://github.com/Element84/earth-search)
-- [Copernicus Sentinel-2 Level-2A collection documentation](https://documentation.dataspace.copernicus.eu/APIs/STAC.html)
+- [Copernicus Sentinel-2 Level-2A collection documentation](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html)
+- [Sentinel-2 NDVI bands and SCL classes](https://docs.sentinel-hub.com/api/latest/data/sentinel-2-l2a/)
 
 ### Important source availability note
 
@@ -127,6 +128,12 @@ Do not commit **.env.local** or any real API key.
 ## Continuous integration
 
 The GitHub Actions workflow in **.github/workflows/ci.yml** installs dependencies and runs the production build on pushes and pull requests targeting **main**.
+
+## API protection and health
+
+The public API applies request limits by client IP: scan (6 requests per 10 minutes), geocoding (60 per minute), satellite catalogue (20 per 10 minutes), and photo review (5 per hour). Scan JSON is capped at 16 KB. Photo uploads are read with a bounded request-body reader before multipart parsing, in addition to the 4 MB image limit.
+
+Without Redis credentials, limits are process-local and can reset when a serverless instance restarts. For shared limits across instances, configure the optional Upstash REST variables in `.env.local` or the server environment. The `/api/health` endpoint reports whether distributed rate limiting and optional photo review are configured; it does not expose secrets or probe upstream providers.
 
 ## Routes
 
