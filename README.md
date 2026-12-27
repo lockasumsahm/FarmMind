@@ -71,7 +71,7 @@ The formulas are visible in **lib/farmmind.ts**. Change them only with a documen
 
 ## Crop intelligence
 
-FarmMind includes structured reference profiles for wheat, rice, cotton, maize, sugarcane, potato, tomato, citrus and mango. Each profile covers growth stages, broad climate and soil context, water and nutrition principles, scouting observations, common field concerns, harvest and post-harvest checks. The optional farmer field profile records variety or hybrid, reported soil texture, irrigation method, planting date and field area; these details are included in the requested scan response and can be kept in the browser's local field book.
+FarmMind includes structured reference profiles for wheat, rice, cotton, maize, sugarcane, potato, tomato, citrus and mango. Each profile covers growth stages, broad climate and soil context, water and nutrition principles, scouting observations, common field concerns, harvest and post-harvest checks. The optional farmer field profile records variety or hybrid, reported soil texture, irrigation method, planting date and field area; these details are included in the requested scan response and can be kept in the browser's local field book. Each scanned field also has a private browser-local journal with stage-based checklists and timestamped farmer observations.
 
 For annual crops, an entered sowing or transplanting date produces a broad days-after-planting stage estimate. Orchard crops use a farmer-confirmed annual stage because tree age alone cannot identify flowering, fruit set or fruit development. Farmers can override the estimate by selecting the stage they observe.
 
@@ -83,7 +83,7 @@ The crop knowledge references include the [Punjab Agriculture Department crop pr
 
 The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt, and browser geolocation generally requires HTTPS (or localhost). FarmMind uses the returned point for the requested scan and does not run continuous location tracking.
 
-The field book can save up to 12 farm locations in the current browser's local storage. It is local to that browser and device; there is no account sync or cloud backup. The generated field report can be printed or saved as PDF using the browser print dialog.
+The field book can save up to 12 farm locations in the current browser's local storage. It is local to that browser and device; there is no account sync or cloud backup. Crop checklists and up to 50 field journal entries per field-and-crop combination are also saved locally; clearing browser data removes them. The generated field report can be printed or saved as PDF using the browser print dialog.
 
 The satellite gallery searches for real Sentinel-2 L2A acquisitions around the selected point. Scene dates and cloud-cover values come from the STAC catalogue. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
 
