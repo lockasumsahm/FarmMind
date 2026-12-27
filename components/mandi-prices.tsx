@@ -91,7 +91,7 @@ export function MandiPrices({crop,market}:{crop:string;market:string}) {
             {rows.slice(0,8).map((row,index)=>(
               <div className="mandi-row" key={String(row.date)+"-"+String(row.commodity)+"-"+index}>
                 <div><strong>{row.commodity}</strong><small>{row.date} · {unitLabel(row.unit)}</small></div>
-                <strong>{money(row.pricePerKg??row.fairQualityPrice)}</strong>
+                <strong>{money(row.pricePerKg??row.fairQualityPrice)}<small>{unitLabel(row.pricePerKg!==null?"pkr_per_kg":row.unit)}</small></strong>
               </div>
             ))}
           </div>
