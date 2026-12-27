@@ -34,12 +34,13 @@ export type FarmScan = {
     rainPast24hMm: number | null;
     rainNext24hMm: number | null;
     rainNext7dMm: number | null;
+    referenceEt0Next7dMm: number | null;
     vpdKpa: number | null;
     windKmh: number | null;
     soilSurface: number | null;
     soilRoot: number | null;
     heatwaveDaysNext7d: number | null;
-    forecast: Array<{ date: string; maxC: number | null; rainMm: number | null }>;
+    forecast: Array<{ date: string; maxC: number | null; rainMm: number | null; et0Mm: number | null }>;
     observedAt: string | null;
   };
   soil: {
@@ -102,12 +103,13 @@ type WeatherResult = {
   rainPast24hMm: number | null;
   rainNext24hMm: number | null;
   rainNext7dMm: number | null;
+    referenceEt0Next7dMm: number | null;
   vpdKpa: number | null;
   windKmh: number | null;
   soilSurface: number | null;
   soilRoot: number | null;
   heatwaveDaysNext7d: number | null;
-  forecast: Array<{ date: string; maxC: number | null; rainMm: number | null }>;
+  forecast: Array<{ date: string; maxC: number | null; rainMm: number | null; et0Mm: number | null }>;
   observedAt: string | null;
   status: SourceStatus;
 };
@@ -237,7 +239,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
     longitude: String(longitude),
     current: "temperature_2m,wind_speed_10m",
     hourly: "precipitation,vapour_pressure_deficit,soil_moisture_0_to_1cm,soil_moisture_9_to_27cm",
-    daily: "temperature_2m_max,precipitation_sum",
+    daily: "temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration",
     past_days: "1",
     forecast_days: "7",
     timezone: "UTC"
@@ -256,6 +258,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
         time?: string[];
         temperature_2m_max?: number[];
         precipitation_sum?: number[];
+        et0_fao_evapotranspiration?: number[];
       };
     }>(WEATHER_URL + "?" + params.toString(), 12_000);
 
@@ -302,16 +305,22 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
       .filter((value): value is number => value !== null);
     const hasFullSevenDayMax = futureIndexes.length === 7 && maxValues.length === 7;
     const hasFullSevenDayRain = futureIndexes.length === 7 && rainValues.length === 7;
+    const et0Values = futureIndexes
+      .map((item) => finite(daily.et0_fao_evapotranspiration?.[item.index]))
+      .filter((value): value is number => value !== null);
+    const hasFullSevenDayEt0 = futureIndexes.length === 7 && et0Values.length === 7;
     const forecast = futureIndexes.map((item) => ({
       date: item.date,
       maxC: finite(daily.temperature_2m_max?.[item.index]),
-      rainMm: finite(daily.precipitation_sum?.[item.index])
+      rainMm: finite(daily.precipitation_sum?.[item.index]),
+      et0Mm: finite(daily.et0_fao_evapotranspiration?.[item.index])
     }));
     const temperatureNowC = finite(data.current?.temperature_2m);
     const windKmh = finite(data.current?.wind_speed_10m);
     const rainPast24hMm = sumWindow(now - DAY, now);
     const rainNext24hMm = sumWindow(now, now + DAY);
     const rainNext7dMm = hasFullSevenDayRain ? Number(rainValues.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
+    const referenceEt0Next7dMm = hasFullSevenDayEt0 ? Number(et0Values.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
     const temperatureMaxNext7dC = hasFullSevenDayMax ? Math.max(...maxValues) : null;
     const heatwaveDaysNext7d = hasFullSevenDayMax
       ? maxValues.filter((value) => value >= 40).length
@@ -327,6 +336,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
       temperatureNowC,
       temperatureMaxNext7dC,
       rainNext7dMm,
+      referenceEt0Next7dMm,
       vpdKpa,
       soilRoot
     ].filter((value) => value !== null).length;
@@ -338,6 +348,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
       rainPast24hMm,
       rainNext24hMm,
       rainNext7dMm,
+      referenceEt0Next7dMm,
       vpdKpa,
       windKmh,
       soilSurface,
@@ -363,6 +374,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
       rainPast24hMm: null,
       rainNext24hMm: null,
       rainNext7dMm: null,
+      referenceEt0Next7dMm: null,
       vpdKpa: null,
       windKmh: null,
       soilSurface: null,
@@ -688,6 +700,7 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
       rainPast24hMm: weather.rainPast24hMm,
       rainNext24hMm: weather.rainNext24hMm,
       rainNext7dMm: weather.rainNext7dMm,
+      referenceEt0Next7dMm: weather.referenceEt0Next7dMm,
       vpdKpa: weather.vpdKpa,
       windKmh: weather.windKmh,
       soilSurface: weather.soilSurface,
