@@ -19,7 +19,7 @@ function downloadJson(points:Point[]){
   a.href=url;a.download="farmmind-field.geojson";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function BoundaryPlanner({latitude,longitude,onApply}:{latitude:number;longitude:number;onApply:(acres:number)=>void}){
+export function BoundaryPlanner({latitude,longitude,onApply,onChange}:{latitude:number;longitude:number;onApply:(acres:number)=>void;onChange:(points:Point[])=>void}){
   const [center,setCenter]=useState<Point>({lat:latitude,lon:longitude});
   const [zoom,setZoom]=useState(16);
   const [points,setPoints]=useState<Point[]>([]);
@@ -37,10 +37,11 @@ export function BoundaryPlanner({latitude,longitude,onApply}:{latitude:number;lo
       tiles.push({x,y,src:"https://tile.openstreetmap.org/"+zoom+"/"+((x%count+count)%count)+"/"+y+".png"});
     }
   }
-  function add(p:Point){if(points.length>=100){setNotice("Maximum 100 vertices.");return;} if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>60||Math.abs(p.lon)>180){setNotice("Enter valid coordinates within the supported scan range.");return;}setPoints(old=>[...old,p]);setNotice("");}
+  function replacePoints(next:Point[]){setPoints(next);onChange(next);}
+  function add(p:Point){if(points.length>=100){setNotice("Maximum 100 vertices.");return;} if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>60||Math.abs(p.lon)>180){setNotice("Enter valid coordinates within the supported scan range.");return;}replacePoints([...points,p]);setNotice("");}
   function pan(dx:number,dy:number){setCenter(unproject(projected.x+dx,projected.y+dy,zoom));}
   function save(){try{localStorage.setItem("farmmind.boundary:"+latitude.toFixed(6)+","+longitude.toFixed(6),JSON.stringify(points));setNotice("Boundary saved on this browser.");}catch{setNotice("Browser storage is unavailable.");}}
-  function load(){try{const raw=localStorage.getItem("farmmind.boundary:"+latitude.toFixed(6)+","+longitude.toFixed(6));const p=raw?JSON.parse(raw):null;if(!Array.isArray(p)||!measureBoundary(p)){setNotice("No valid saved boundary for this location.");return;}setPoints(p);setNotice("Saved boundary loaded.");}catch{setNotice("Could not load saved boundary.");}}
+  function load(){try{const raw=localStorage.getItem("farmmind.boundary:"+latitude.toFixed(6)+","+longitude.toFixed(6));const p=raw?JSON.parse(raw):null;if(!Array.isArray(p)||!measureBoundary(p)){setNotice("No valid saved boundary for this location.");return;}replacePoints(p);setNotice("Saved boundary loaded.");}catch{setNotice("Could not load saved boundary.");}}
   const fmt=(n:number)=>n.toLocaleString("en",{maximumFractionDigits:2});
   return <section className="fm-planner" id="field-boundary">
     <div className="fm-planner-head"><div><div className="eyebrow">FIELD GEOMETRY / 01</div><h3>Map your field.</h3><p>Mark corners in order around your field or enter surveyed coordinates. The area is an estimate, not a legal boundary.</p></div><button type="button" className="fm-small" onClick={()=>setShowMap(!showMap)}>{showMap?"Hide map":"Open interactive map"}</button></div>
@@ -59,8 +60,8 @@ export function BoundaryPlanner({latitude,longitude,onApply}:{latitude:number;lo
     <div className="fm-metrics"><div><small>Vertices</small><strong>{points.length}</strong></div><div><small>Estimated acres</small><strong>{result?fmt(result.acres):"—"}</strong></div><div><small>Hectares</small><strong>{result?fmt(result.hectares):"—"}</strong></div><div><small>Perimeter (m)</small><strong>{result?fmt(result.perimeter):"—"}</strong></div></div>
     {points.length>=3&&!result&&<p role="status">Boundary is not valid: check for crossing edges, duplicate points, or a span over 20 km.</p>}
     {points.length>0&&<details><summary>Review {points.length} corners</summary><ol className="fm-vertices">{points.map((p,i)=><li key={i}>{p.lat.toFixed(6)}, {p.lon.toFixed(6)}</li>)}</ol></details>}
-    <div className="fm-map-controls"><button type="button" onClick={()=>setPoints(p=>p.slice(0,-1))} disabled={!points.length}>Undo</button><button type="button" onClick={()=>setPoints([])} disabled={!points.length}>Clear drawing</button><button type="button" onClick={load}>Load saved</button><button type="button" disabled={!result} onClick={save}>Save locally</button><button type="button" disabled={!result} onClick={()=>downloadJson(points)}>Export GeoJSON</button><button type="button" className="fm-primary" disabled={!result} onClick={()=>{if(result){onApply(result.acres);setNotice("Estimated area added to the scan form. The scan still uses the selected point.");}}}>Use area in scan</button></div>
-    <p className="fm-note" role="status">{notice||"Area uses a local planar approximation for small fields. Satellite and weather scans remain point-based, not polygon-level analysis."}</p>
+    <div className="fm-map-controls"><button type="button" onClick={()=>replacePoints(points.slice(0,-1))} disabled={!points.length}>Undo</button><button type="button" onClick={()=>replacePoints([])} disabled={!points.length}>Clear drawing</button><button type="button" onClick={load}>Load saved</button><button type="button" disabled={!result} onClick={save}>Save locally</button><button type="button" disabled={!result} onClick={()=>downloadJson(points)}>Export GeoJSON</button><button type="button" className="fm-primary" disabled={!result} onClick={()=>{if(result){onApply(result.acres);setNotice("Estimated area added. Sentinel-2 will sample inside this boundary; weather and soil remain centred on the selected coordinate.");}}}>Use area in scan</button></div>
+    <p className="fm-note" role="status">{notice||"Area uses a local planar approximation for small fields. When used in a scan, vegetation samples are taken inside this boundary; weather, soil and solar feeds remain coordinate-based."}</p>
   </section>;
 }
 
