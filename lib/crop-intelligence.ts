@@ -427,6 +427,9 @@ export function buildCropFieldInsights(args: {
   weather: CropWeatherContext;
   soil: CropSoilContext;
   vegetationTrend: "rising" | "steady" | "falling" | "unknown";
+  variety?: string | null;
+  soilTexture?: string | null;
+  irrigationMethod?: string | null;
   confirmedStage?: string;
 }): CropFieldInsight[] {
   const { profile, weather, soil, vegetationTrend } = args;
@@ -439,7 +442,7 @@ export function buildCropFieldInsights(args: {
   if (activeStage) {
     insights.push({
       title: args.confirmedStage ? "Farmer-confirmed stage" : "Estimated stage focus",
-      detail: activeStage.focus + " Check: " + activeStage.checks[0],
+      detail: activeStage.focus + (args.variety ? " The recorded variety is " + args.variety + "; development timing can differ by variety." : "") + " Check: " + activeStage.checks[0],
       level: "action"
     });
   } else if (profile.category === "Orchard") {
@@ -475,7 +478,7 @@ export function buildCropFieldInsights(args: {
   if (weather.soilRoot !== null) {
     insights.push({
       title: "Modelled root-zone moisture",
-      detail: "The model reports " + weather.soilRoot.toFixed(3) + " m³/m³ at 9–27 cm. " + profile.water + " Verify with a field observation or suitable soil-moisture measurement before changing irrigation.",
+      detail: "The model reports " + weather.soilRoot.toFixed(3) + " m³/m³ at 9–27 cm. " + profile.water + (args.soilTexture ? " Recorded soil texture: " + args.soilTexture + "." : "") + " Verify with a field observation or suitable soil-moisture measurement before changing irrigation.",
       level: "context"
     });
   }
@@ -505,7 +508,7 @@ export function buildCropFieldInsights(args: {
   if (weather.referenceEt0Next7dMm !== null) {
     insights.push({
       title: "Reference evapotranspiration context",
-      detail: "Seven-day reference ET₀ is " + weather.referenceEt0Next7dMm.toFixed(1) + " mm. ET₀ describes reference grass, not this crop's water use. Crop coefficient, growth stage, effective rainfall, soil and irrigation method are also needed for a crop-water estimate.",
+      detail: "Seven-day reference ET₀ is " + weather.referenceEt0Next7dMm.toFixed(1) + " mm. ET₀ describes reference grass, not this crop's water use. Crop coefficient, growth stage, effective rainfall, soil and irrigation method are also needed for a crop-water estimate." + (args.irrigationMethod ? " Recorded irrigation method: " + args.irrigationMethod + "." : ""),
       level: "context"
     });
   }
