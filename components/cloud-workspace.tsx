@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
 import { Cloud, CloudUpload, Download, LockKeyhole, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import type { FarmScan } from "@/lib/farmmind";
-import { snapshotRecords, validateSnapshot } from "@/lib/cloud-records";
+import { snapshotRecords, validateSnapshot, restoreSnapshot } from "@/lib/cloud-records";
 
 type RecordSummary={id:string;kind:"workspace"|"scan";title:string;created_at:string};
 type Mode="signin"|"signup"|"reset"|"recovery";
@@ -111,6 +111,27 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
     finally{setBusy(false);}
   }
 
+  function exportLocal(){
+    try{
+      const snapshot=validateSnapshot(snapshotRecords(window.localStorage));
+      if(!snapshot||!Object.keys(snapshot.records).length)throw Error("No valid local farm records to export.");
+      downloadJson("farmmind-workspace-"+new Date().toISOString().slice(0,10)+".json",snapshot);
+      setMessage("Local backup exported. Keep it private; it contains farm locations and journal notes.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Export failed.");}
+  }
+  async function importLocal(file:File|null){
+    if(!file||busy)return;
+    setBusy(true);
+    try{
+      if(file.size>1000000)throw Error("Backup file must be smaller than 1 MB.");
+      const snapshot=validateSnapshot(JSON.parse(await file.text()));
+      if(!snapshot)throw Error("This is not a valid FarmMind workspace backup.");
+      if(!window.confirm("Restore this backup? Matching local records will be replaced. Other records will remain."))return;
+      restoreSnapshot(window.localStorage,snapshot);
+      window.location.reload();
+    }catch(error){setMessage(error instanceof Error?error.message:"Restore failed.");}
+    finally{setBusy(false);}
+  }
   async function openRecord(record:RecordSummary,restore=false){
     if(!client||!session||busy)return;
     const userId=session.user.id;
@@ -122,7 +143,7 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
       if(owner.current!==userId)return;
       if(restore){
         const snapshot=validateSnapshot(data.payload);if(!snapshot)throw Error("The cloud backup is invalid.");
-        for(const [key,value] of Object.entries(snapshot.records))window.localStorage.setItem(key,value);
+        restoreSnapshot(window.localStorage,snapshot);
         window.location.reload();
       }else{downloadJson("farmmind-"+record.kind+"-"+record.id+".json",data.payload);setMessage("Record exported.");}
     }catch(error){setMessage(error instanceof Error?error.message:"Could not open record.");}
@@ -143,6 +164,7 @@ export default function CloudWorkspace({scan}:{scan:FarmScan|null}){
 
   return <section className="cloud-workspace" id="workspace">
     <div className="cloud-heading"><div><span className="eyebrow">YOUR FARM / PRIVATE WORKSPACE</span><h2>One farm. All your records.</h2><p>Save fieldbooks, boundaries, journals and actual scan reports to your own account. Sign in on another device to retrieve them.</p></div><span className="cloud-emblem"><Cloud size={26}/></span></div>
+    <div className="cloud-device-tools"><div><h3>Portable local backup</h3><p>Export or restore your own field records without an account or an API key. Authentication tokens and unrelated browser data are excluded.</p></div><div className="cloud-actions"><button type="button" disabled={busy} onClick={exportLocal}><Download size={16}/> Export local backup</button><label className="cloud-file-button">Import local backup<input type="file" accept=".json,application/json" aria-label="Import local backup" disabled={busy} onChange={e=>{const file=e.target.files?.[0]??null;e.target.value="";void importLocal(file);}}/></label></div></div>
     {configured===null?<p role="status">Checking account availability…</p>:configured===false?<div className="cloud-notice"><LockKeyhole size={18}/><p>Cloud accounts are not configured. Local field scans, fieldbooks and journals still work on this device.</p></div>:null}
     {configured&&(!session||mode==="recovery")?<div className="cloud-auth">
       <div><span className="eyebrow">SECURE ACCOUNT</span><h3>{mode==="signup"?"Create your account":mode==="reset"?"Reset your password":mode==="recovery"?"Choose a new password":"Sign in to FarmMind"}</h3><p>Use your own email. No sample accounts, shared passwords or public farm records.</p></div>

@@ -22,6 +22,12 @@ async function main(){
   await section.getByRole("button",{name:"Back to sign in"}).click();
   await section.getByRole("button",{name:"Forgot password?"}).click();
   await section.getByRole("heading",{name:"Reset your password"}).waitFor();
+  await page.evaluate(()=>localStorage.setItem("farmmind.saved-fields.v1","[]"));
+  const downloading=page.waitForEvent("download");
+  await section.getByRole("button",{name:"Export local backup"}).click();
+  const file=await downloading;
+  assert.ok(file.suggestedFilename().startsWith("farmmind-workspace-"));
+  console.log("LOCAL BACKUP PASS: unauthenticated workspace exports a valid backup.");
   console.log("ACCOUNT UI PASS: sign-in, registration and password reset forms render and navigate.");
  }finally{await browser.close();}
 }

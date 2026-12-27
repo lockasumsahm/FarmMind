@@ -75,10 +75,10 @@ export function MandiPrices({crop,market}:{crop:string;market:string}) {
       {status==="loading"?<div className="mandi-state"><LoaderCircle className="spin" size={17}/> Checking the latest reported wholesale prices…</div>:null}
       {status==="setup"?(
         <div className="mandi-setup">
-          <p>Connect a free PakDataHub API key to show reported Punjab and Sindh mandi prices for {market.replace(/-/g," ")}.</p>
+          <p>Live in-app price retrieval is not connected. Read the published market reports directly for {market.replace(/-/g," ")} — no account is required to browse the public pages.</p>
           <div className="mandi-links">
-            <a href="https://pakdatahub.com/docs/api-agri" target="_blank" rel="noreferrer">Get API access <ArrowUpRight size={13}/></a>
-            <a href="https://pitb.gov.pk/amis" target="_blank" rel="noreferrer">Punjab AMIS <ArrowUpRight size={13}/></a>
+            <a href="https://pakdatahub.com/mandi" target="_blank" rel="noreferrer">Browse reported prices <ArrowUpRight size={13}/></a>
+            <a href="https://www.amis.pk/" target="_blank" rel="noreferrer">Official Punjab AMIS <ArrowUpRight size={13}/></a>
           </div>
         </div>
       ):null}

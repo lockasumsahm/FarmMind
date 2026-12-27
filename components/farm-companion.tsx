@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getCropProfile } from "@/lib/crop-intelligence";
 import {
   AlertCircle,
   ArrowRight,
@@ -88,6 +89,8 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [photoMessage, setPhotoMessage] = useState("");
+  const [guided, setGuided] = useState(false);
+  const cropGuide = getCropProfile(crop);
   const [savedFields, setSavedFields] = useState<SavedField[]>([]);
   const [fieldName, setFieldName] = useState("");
   const [fieldbookError, setFieldbookError] = useState("");
@@ -100,6 +103,9 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
       return;
     }
 
+    setScenes([]);
+    setSatelliteLoading(true);
+    setSatelliteError("");
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setSatelliteLoading(true);
@@ -213,6 +219,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
     setPhotoError("");
     setPhotoMessage("");
     setPhotoReview(null);
+    setGuided(false);
     if (!file) {
       setPhoto(null);
       return;
@@ -237,8 +244,20 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
     setPhotoMessage("");
     setPhotoReview(null);
     try {
+      // Re-encode locally to remove embedded photo metadata such as GPS and reduce transfer size.
+      const bitmap = await createImageBitmap(photo);
+      const ratio = Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+      canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+      const ctx=canvas.getContext("2d");
+      if(!ctx){bitmap.close();throw Error("This browser cannot process the photo. Use guided inspection instead.");}
+      ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+      const clean=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",0.84));
+      if(!clean)throw Error("The photograph could not be prepared.");
       const form = new FormData();
-      form.append("image", photo);
+      form.append("image", clean, "crop-photo.jpg");
       form.append("crop", crop || "Unknown crop");
 
 
@@ -253,7 +272,8 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
       const message = error instanceof Error ? error.message : "Photo review could not be completed.";
       setPhotoError(message);
       if (message.includes("OPENAI_API_KEY")) {
-        setPhotoMessage("The photo tool is ready in the interface, but a server-side OpenAI key must be configured before it can analyse images.");
+        setPhotoMessage("Automatic AI review is not configured. The free guided inspection below works without an API key.");
+        setGuided(true);
       }
     } finally {
       setPhotoBusy(false);
@@ -309,7 +329,7 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
         ) : (
           <div className="fieldbook-empty">No saved fields yet. Choose a location, then save it here.</div>
         )}
-        <div className="fieldbook-privacy"><ShieldCheck size={13} /> Saved on this browser only. No account, cloud sync or server storage.</div>
+        <div className="fieldbook-privacy"><ShieldCheck size={13} /> Saved on this browser by default. Use My workspace to back up your records or export them.</div>
       </section>
 
       <section className="satellite-module">
@@ -408,11 +428,13 @@ export default function FarmCompanion({ latitude, longitude, crop, placeLabel, v
           <button type="button" className="photo-review-button" onClick={() => void reviewPhoto()} disabled={!photo || photoBusy}>
             {photoBusy ? <><LoaderCircle className="spin" size={16} /> Reviewing image…</> : <><Sparkles size={16} /> Review crop photograph <ArrowRight size={16} /></>}
           </button>
+          <button type="button" className="photo-review-button guided-button" onClick={()=>setGuided(v=>!v)} aria-expanded={guided}>{guided?"Hide guided inspection":"Free guided crop inspection"} <ArrowRight size={16}/></button>
           {photoError ? <p className="photo-error"><AlertCircle size={14} /> {photoError}</p> : null}
           {photoMessage ? <p className="photo-message">{photoMessage}</p> : null}
         </div>
       </section>
 
+      {guided?<section className="photo-result" aria-label="Guided crop inspection"><div className="photo-result-heading"><div><span className="eyebrow">OFFLINE / MANUAL INSPECTION</span><h3>{cropGuide?.name??crop} visual checklist</h3></div></div><p className="photo-limitations">This guide does not analyze your photograph. Compare what you see with the descriptions and verify symptoms in the field.</p>{cropGuide?<><div className="photo-result-grid">{cropGuide.issues.map(issue=><div key={issue.name}><strong>{issue.name}</strong><p>{issue.visibleSigns}</p><p><b>Check:</b> {issue.fieldCheck}</p></div>)}</div><ul>{cropGuide.scouting.map(check=><li key={check}>{check}</li>)}</ul></>:<p>Compare healthy and affected plants, inspect both sides of leaves, record when symptoms began and consult local agricultural extension services.</p>}<p className="photo-limitations">Similar symptoms can have different causes. Do not make treatment decisions from this guide alone.</p></section>:null}
       {photoReview ? (
         <section className="photo-result">
           <div className="photo-result-heading">

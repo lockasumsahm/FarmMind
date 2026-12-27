@@ -34,6 +34,10 @@ export function consumeMemoryRateLimit(
 ): RateLimitResult {
   const key = policy.bucket + ":" + digest(identity);
   let entry = memory.get(key);
+  if (!entry && memory.size >= MAX_MEMORY_KEYS) {
+    for (const [candidate,value] of memory) if(now>=value.resetAt)memory.delete(candidate);
+    if(memory.size>=MAX_MEMORY_KEYS)return {allowed:false,limit:policy.limit,remaining:0,resetAt:now+policy.windowMs};
+  }
   if (!entry || now >= entry.resetAt) {
     entry = { count: 0, resetAt: now + policy.windowMs };
   }

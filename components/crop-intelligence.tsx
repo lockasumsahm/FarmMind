@@ -102,7 +102,7 @@ export function CropIntelligence({
       const parsedEntries: unknown = rawEntries ? JSON.parse(rawEntries) : [];
       const validEntries = Array.isArray(parsedEntries) ? parsedEntries.filter((item): item is JournalEntry =>
         !!item && typeof item.id === "string" && typeof item.category === "string"
-        && typeof item.note === "string" && typeof item.createdAt === "string"
+        && typeof item.note === "string" && typeof item.createdAt === "string" && Number.isFinite(Date.parse(item.createdAt))
       ) : [];
       setJournalEntries(validEntries.slice(0, 50));
 
