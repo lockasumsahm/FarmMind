@@ -107,11 +107,17 @@ function Stat({
 
 function NdviChart({ scan }: { scan: FarmScan }) {
   const series = scan.vegetation.series;
+  const ndviSource = scan.sources.find(source => source.id === "ndvi");
+  const sourceFootnote = ndviSource?.name.includes("Sentinel-2")
+    ? "10 m Sentinel-2 L2A point samples · 20 m Sen2Cor clear-land mask · not a whole-field average"
+    : ndviSource?.name.includes("MODIS")
+      ? "250 m MODIS MOD13Q1 · 16-day composites · good pixel-reliability class only"
+      : "No valid satellite observation is available for this coordinate.";
   if (!series.length) {
     return (
       <div className="chart-empty">
         <Satellite size={18} />
-        <span>No valid MODIS composite was returned for this coordinate in the requested window.</span>
+        <span>No valid satellite observation was returned for this coordinate in the requested window.</span>
       </div>
     );
   }
@@ -138,7 +144,7 @@ function NdviChart({ scan }: { scan: FarmScan }) {
           {scan.vegetation.trend}
         </div>
       </div>
-      <svg className="ndvi-chart" viewBox={"0 0 " + width + " " + height} role="img" aria-label="NDVI observations from NASA MODIS">
+      <svg className="ndvi-chart" viewBox={"0 0 " + width + " " + height} role="img" aria-label={"NDVI observations from " + (ndviSource?.name ?? "satellite data")}>
         <defs>
           <linearGradient id="ndviArea" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="#6d8a59" stopOpacity="0.24" />
@@ -163,7 +169,7 @@ function NdviChart({ scan }: { scan: FarmScan }) {
         <span>{dateText(first.date)}</span>
         <span>{dateText(last.date)}</span>
       </div>
-      <p className="chart-footnote">250 m MODIS MOD13Q1 · 16-day composites · good pixel-reliability class only · not live imagery</p>
+      <p className="chart-footnote">{sourceFootnote} · not live imagery</p>
     </div>
   );
 }
@@ -380,7 +386,7 @@ export default function FarmMindApp() {
           <div className="hero-aside">
             <div className="aside-label"><span className="aside-dot" /> THE SIGNAL STACK</div>
             <div className="signal-list">
-              <div><span className="signal-number">01</span><Satellite size={18} /><span>Vegetation</span><small>NASA MODIS</small></div>
+              <div><span className="signal-number">01</span><Satellite size={18} /><span>Vegetation</span><small>Sentinel-2 + MODIS fallback</small></div>
               <div><span className="signal-number">02</span><CloudSun size={18} /><span>Weather</span><small>Open-Meteo</small></div>
               <div><span className="signal-number">03</span><Sprout size={18} /><span>Soil</span><small>ISRIC</small></div>
               <div><span className="signal-number">04</span><Sun size={18} /><span>Radiation</span><small>NASA POWER</small></div>
@@ -579,7 +585,7 @@ export default function FarmMindApp() {
         {scanning ? (
           <section className="loading-section">
             <div className="loading-orbit"><span /><span /><span /><Satellite size={26} /></div>
-            <div><div className="eyebrow">REQUEST IN PROGRESS</div><h2>Reading the available signals.</h2><p>NASA, Open-Meteo, ISRIC and NASA POWER are queried independently. A source that does not respond will be marked unavailable.</p></div>
+            <div><div className="eyebrow">REQUEST IN PROGRESS</div><h2>Reading the available signals.</h2><p>Copernicus Sentinel-2, NASA, Open-Meteo, ISRIC and NASA POWER are queried independently. A source that does not respond will be marked unavailable.</p></div>
           </section>
         ) : null}
 
@@ -630,7 +636,7 @@ export default function FarmMindApp() {
             <div className="score-section">
               <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Measurements, not invented scores.</h3></div><span className="method-note">Original units · source-linked</span></div>
               <div className="score-grid signal-summary-grid">
-                <Stat label="Latest NDVI" value={numberText(scan.vegetation.latest,3)} detail="MODIS · 250 m · unitless" />
+                <Stat label="Latest NDVI" value={numberText(scan.vegetation.latest,3)} detail={scan.sources.find(source=>source.id==="ndvi")?.name.includes("Sentinel-2") ? "Sentinel-2 · 10 m point sample · unitless" : scan.sources.find(source=>source.id==="ndvi")?.name.includes("MODIS") ? "NASA MODIS · 250 m · unitless" : "No valid satellite sample"} />
                 <Stat label="Root-zone moisture" value={numberText(scan.weather.soilRoot,3)} detail="Open-Meteo model · m³/m³" />
                 <Stat label="Forecast maximum" value={numberText(scan.weather.temperatureMaxNext7dC,1," °C")} detail="Next seven days" />
                 <Stat label="Soil nitrogen" value={numberText(scan.soil.nitrogen?.value??null,2)} detail={scan.soil.nitrogen?.unit??"Unavailable"} />
@@ -773,7 +779,7 @@ export default function FarmMindApp() {
             <p>FarmMind does not claim to replace a field visit, soil laboratory or local agronomist. It assembles public datasets into a transparent first read.</p>
           </div>
           <div className="method-steps">
-            <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>Quality-screened MODIS vegetation composites provide a canopy-greenness signal at 250 m resolution.</p></div></article>
+            <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>Sentinel-2 provides a 10 m point NDVI sample with cloud screening; quality-screened 250 m MODIS is the fallback.</p></div></article>
             <article><span>02</span><div><CloudSun size={19} /><h3>Contextualise</h3><p>Hourly and daily weather forecasts add temperature, rainfall, VPD and modelled soil moisture context.</p></div></article>
             <article><span>03</span><div><Sprout size={19} /><h3>Characterise</h3><p>SoilGrids provides mapped soil properties when its public service is available. No laboratory result is implied.</p></div></article>
             <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>The field bulletin reports source measurements and cautious checks. WaPOR relative soil moisture is a normalized model estimate, not volumetric soil water. No composite crop-health or yield score is invented.</p></div></article>
