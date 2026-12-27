@@ -248,6 +248,9 @@ export default function FarmMindApp() {
   const [crop, setCrop] = useState("");
   const [plantingDate, setPlantingDate] = useState("");
   const [areaAcres, setAreaAcres] = useState("");
+  const [variety, setVariety] = useState("");
+  const [soilTexture, setSoilTexture] = useState("");
+  const [irrigationMethod, setIrrigationMethod] = useState("");
   const [showDetails, setShowDetails] = useState(false);
   const [searching, setSearching] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -362,7 +365,10 @@ export default function FarmMindApp() {
           longitude: longitudeNumber,
           crop,
           plantingDate: plantingDate || null,
-          areaAcres: areaAcres.trim() ? Number(areaAcres) : null
+          areaAcres: areaAcres.trim() ? Number(areaAcres) : null,
+          variety: variety.trim() || null,
+          soilTexture: soilTexture || null,
+          irrigationMethod: irrigationMethod || null
         })
       });
       const data = await response.json();
@@ -498,7 +504,7 @@ export default function FarmMindApp() {
               </div>
 
               <button className="details-toggle" type="button" onClick={() => setShowDetails(!showDetails)}>
-                <span>Additional field details <small>Optional</small></span>
+                <span>Personal crop profile <small>Optional · improves relevance</small></span>
                 <ChevronDown className={showDetails ? "rotate" : ""} size={16} />
               </button>
               {showDetails ? (
@@ -511,12 +517,41 @@ export default function FarmMindApp() {
                     <span className="field-label">FIELD AREA · ACRES</span>
                     <input type="number" min="0.1" step="0.1" value={areaAcres} onChange={(event) => setAreaAcres(event.target.value)} placeholder="Optional" />
                   </label>
+                  <label>
+                    <span className="field-label">VARIETY / HYBRID</span>
+                    <input type="text" maxLength={80} value={variety} onChange={(event) => setVariety(event.target.value)} placeholder="Enter variety if known" />
+                  </label>
+                  <label>
+                    <span className="field-label">SOIL TEXTURE</span>
+                    <select value={soilTexture} onChange={(event) => setSoilTexture(event.target.value)}>
+                      <option value="">Not sure / not tested</option>
+                      <option value="Sandy">Sandy</option>
+                      <option value="Sandy loam">Sandy loam</option>
+                      <option value="Loam">Loam</option>
+                      <option value="Clay loam">Clay loam</option>
+                      <option value="Clay">Clay</option>
+                      <option value="Silty">Silty</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span className="field-label">IRRIGATION METHOD</span>
+                    <select value={irrigationMethod} onChange={(event) => setIrrigationMethod(event.target.value)}>
+                      <option value="">Not specified</option>
+                      <option value="Canal / surface">Canal / surface</option>
+                      <option value="Flood basin">Flood basin</option>
+                      <option value="Furrow">Furrow</option>
+                      <option value="Drip">Drip</option>
+                      <option value="Sprinkler">Sprinkler</option>
+                      <option value="Rainfed">Rainfed</option>
+                      <option value="Other / mixed">Other / mixed</option>
+                    </select>
+                  </label>
                 </div>
               ) : null}
               <button className="scan-button" type="submit" disabled={!canScan}>
                 {scanning ? <><LoaderCircle className="spin" size={18} /> Collecting public data…</> : <>Run deep scan <ArrowRight size={18} /></>}
               </button>
-              <div className="form-footnote"><ShieldCheck size={14} /> Your scan is processed on request. No account or saved farm profile.</div>
+              <div className="form-footnote"><ShieldCheck size={14} /> Field details are included only when you request a scan. Saved fields remain in this browser.</div>
             </form>
 
             <div className="location-panel">
@@ -550,10 +585,17 @@ export default function FarmMindApp() {
             longitude={coordinatesValid ? longitudeNumber : null}
             crop={crop}
             placeLabel={selectedPlace}
+            variety={variety}
+            soilTexture={soilTexture}
+            irrigationMethod={irrigationMethod}
+            plantingDate={plantingDate}
             onSelectField={(field) => {
               setLatitude(field.latitude.toFixed(6));
               setLongitude(field.longitude.toFixed(6));
               setCrop(field.crop);
+              setVariety(field.variety ?? "");
+              setSoilTexture(field.soilTexture ?? "");
+              setIrrigationMethod(field.irrigationMethod ?? "");
               setSelectedPlace(field.name);
               setPlaceQuery(field.name);
               setScan(null);
@@ -598,6 +640,9 @@ export default function FarmMindApp() {
             <CropIntelligence
               crop={scan.input.crop}
               plantingDate={scan.input.plantingDate}
+              variety={scan.input.variety}
+              soilTexture={scan.input.soilTexture}
+              irrigationMethod={scan.input.irrigationMethod}
               region={selectedPlace}
               weather={{
                 temperatureMaxNext7dC: scan.weather.temperatureMaxNext7dC,
@@ -724,6 +769,7 @@ export default function FarmMindApp() {
         <CropLibrary
           onChooseCrop={(nextCrop) => {
             setCrop(nextCrop);
+            setVariety("");
             setScan(null);
             document.getElementById("scan")?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
