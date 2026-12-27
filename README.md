@@ -90,6 +90,10 @@ The project is compatible with Vercel's Next.js deployment flow:
 
 Do not commit **.env.local** or any real API key.
 
+## Continuous integration
+
+The GitHub Actions workflow in **.github/workflows/ci.yml** installs dependencies and runs the production build on pushes and pull requests targeting **main**.
+
 ## Routes
 
 - **/** — FarmMind application
