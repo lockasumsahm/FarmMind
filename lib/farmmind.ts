@@ -375,10 +375,12 @@ async function getSoil(latitude: number, longitude: number): Promise<SoilResult>
   const params = new URLSearchParams({
     lon: String(longitude),
     lat: String(latitude),
-    property: "phh2o,nitrogen,clay,sand,cec",
     depth: "0-5cm",
     value: "mean"
   });
+  for (const property of ["phh2o", "nitrogen", "clay", "sand", "cec"]) {
+    params.append("property", property);
+  }
   const empty = { ph: null, nitrogen: null, clay: null, sand: null, cec: null } as FarmScan["soil"];
   try {
     const data = await fetchJson<{
