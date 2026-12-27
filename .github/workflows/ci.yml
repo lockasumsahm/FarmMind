@@ -23,6 +23,8 @@ jobs:
         run: npm install
       - name: Test field planning calculations
         run: node --test tests/field-planning.test.cjs
+      - name: Test MODIS quality screening
+        run: node --test tests/modis-quality.test.cjs
       - name: Build application
         run: npm run build
       - name: Install browser test runner
