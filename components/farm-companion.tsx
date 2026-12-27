@@ -36,10 +36,21 @@ type PhotoReview = {
   stored: false;
 };
 
+type SavedField = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  crop: string;
+  savedAt: string;
+};
+
 type Props = {
   latitude: number | null;
   longitude: number | null;
   crop: string;
+  placeLabel: string;
+  onSelectField: (field: SavedField) => void;
 };
 
 function formatDate(value: string | null) {
@@ -54,7 +65,7 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
-export default function FarmCompanion({ latitude, longitude, crop }: Props) {
+export default function FarmCompanion({ latitude, longitude, crop, placeLabel, onSelectField }: Props) {
   const [scenes, setScenes] = useState<SatelliteScene[]>([]);
   const [satelliteLoading, setSatelliteLoading] = useState(false);
   const [satelliteError, setSatelliteError] = useState("");
@@ -65,6 +76,9 @@ export default function FarmCompanion({ latitude, longitude, crop }: Props) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [photoMessage, setPhotoMessage] = useState("");
+  const [savedFields, setSavedFields] = useState<SavedField[]>([]);
+  const [fieldName, setFieldName] = useState("");
+  const [fieldbookError, setFieldbookError] = useState("");
 
   useEffect(() => {
     if (latitude === null || longitude === null) {
@@ -110,6 +124,27 @@ export default function FarmCompanion({ latitude, longitude, crop }: Props) {
   }, [latitude, longitude]);
 
   useEffect(() => {
+    try {
+      const stored = localStorage.getItem("farmmind.saved-fields.v1");
+      if (!stored) return;
+      const parsed: unknown = JSON.parse(stored);
+      if (!Array.isArray(parsed)) return;
+      const valid = parsed.filter((item): item is SavedField =>
+        !!item
+        && typeof item.id === "string"
+        && typeof item.name === "string"
+        && typeof item.latitude === "number"
+        && typeof item.longitude === "number"
+        && typeof item.crop === "string"
+        && typeof item.savedAt === "string"
+      );
+      setSavedFields(valid.slice(0, 12));
+    } catch {
+      setFieldbookError("Saved fields could not be read from this browser.");
+    }
+  }, []);
+
+  useEffect(() => {
     if (!photo) {
       setPhotoPreview("");
       return;
@@ -118,6 +153,38 @@ export default function FarmCompanion({ latitude, longitude, crop }: Props) {
     setPhotoPreview(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [photo]);
+
+  function saveCurrentField() {
+    if (latitude === null || longitude === null) return;
+    const field: SavedField = {
+      id: Date.now().toString(),
+      name: fieldName.trim() || placeLabel || (crop ? crop + " field" : "My field"),
+      latitude,
+      longitude,
+      crop: crop || "Other",
+      savedAt: new Date().toISOString()
+    };
+    const next = [field, ...savedFields].slice(0, 12);
+    try {
+      localStorage.setItem("farmmind.saved-fields.v1", JSON.stringify(next));
+      setSavedFields(next);
+      setFieldName("");
+      setFieldbookError("");
+    } catch {
+      setFieldbookError("This browser could not save the field. Check its local storage settings.");
+    }
+  }
+
+  function removeSavedField(id: string) {
+    const next = savedFields.filter((field) => field.id !== id);
+    try {
+      localStorage.setItem("farmmind.saved-fields.v1", JSON.stringify(next));
+      setSavedFields(next);
+      setFieldbookError("");
+    } catch {
+      setFieldbookError("This browser could not update the field book.");
+    }
+  }
 
   function choosePhoto(file: File | null) {
     setPhotoError("");
@@ -183,6 +250,45 @@ export default function FarmCompanion({ latitude, longitude, crop }: Props) {
         </div>
         <div className="companion-index">COPERNICUS / SENTINEL-2</div>
       </div>
+
+      <section className="fieldbook-module">
+        <div className="fieldbook-head">
+          <div>
+            <div className="eyebrow">YOUR FIELD BOOK</div>
+            <h3>Keep your farms close.</h3>
+            <p>Save a field once and bring its coordinates and crop back with one click.</p>
+          </div>
+          <div className="fieldbook-save">
+            <input
+              value={fieldName}
+              onChange={(event) => setFieldName(event.target.value)}
+              maxLength={60}
+              placeholder={placeLabel || "Name this field"}
+              aria-label="Name this field"
+            />
+            <button type="button" onClick={saveCurrentField} disabled={!hasLocation}>Save current field</button>
+          </div>
+        </div>
+        {fieldbookError ? <p className="fieldbook-error">{fieldbookError}</p> : null}
+        {savedFields.length ? (
+          <div className="fieldbook-list">
+            {savedFields.map((field) => (
+              <article className="fieldbook-item" key={field.id}>
+                <div className="fieldbook-item-main">
+                  <strong>{field.name}</strong>
+                  <span>{field.crop} · {field.latitude.toFixed(4)}, {field.longitude.toFixed(4)}</span>
+                  <small>Saved {formatDate(field.savedAt)}</small>
+                </div>
+                <button type="button" className="fieldbook-open" onClick={() => onSelectField(field)}>Open field <ArrowRight size={13} /></button>
+                <button type="button" className="fieldbook-remove" onClick={() => removeSavedField(field.id)} aria-label={"Remove " + field.name}><X size={14} /></button>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="fieldbook-empty">No saved fields yet. Choose a location, then save it here.</div>
+        )}
+        <div className="fieldbook-privacy"><ShieldCheck size={13} /> Saved on this browser only. No account, cloud sync or server storage.</div>
+      </section>
 
       <section className="satellite-module">
         <div className="module-heading">
