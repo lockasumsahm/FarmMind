@@ -1,3 +1,4 @@
+import { measureBoundary } from "@/lib/field-planning";
 import { rateLimitResponse, readRequestBytes } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -15,7 +16,8 @@ const inputSchema = z.object({
   areaAcres: z.number().finite().positive().max(100000).optional().nullable(),
   variety: z.string().trim().max(80).optional().nullable(),
   soilTexture: z.string().trim().max(40).optional().nullable(),
-  irrigationMethod: z.string().trim().max(60).optional().nullable()
+  irrigationMethod: z.string().trim().max(60).optional().nullable(),
+  boundary: z.array(z.object({lat:z.number().finite().min(-60).max(60),lon:z.number().finite().min(-180).max(180)})).min(3).max(100).optional().nullable()
 });
 
 export async function POST(request: Request) {
@@ -37,6 +39,9 @@ export async function POST(request: Request) {
       );
     }
 
+    if(parsed.data.boundary&&!measureBoundary(parsed.data.boundary)){
+      return NextResponse.json({error:"The field boundary is invalid or exceeds the supported area. Check the corners and try again."},{status:400});
+    }
     const scan = await runFarmScan(parsed.data);
     return NextResponse.json(scan, {
       headers: {
