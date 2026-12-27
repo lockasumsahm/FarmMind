@@ -200,3 +200,5 @@ Navigation uses actual Next.js routes and a shared in-memory field context. The 
 ## Farmer-first workflow
 
 Three-step onboarding, Urdu quick guidance, field-check summary, and crop journals independent of the scan. Validated completed reports are retained in tab session storage for up to 24 hours and invalidated when field inputs change. Clear active field removes the session report but leaves saved fields and journals intact. Full Urdu/Punjabi localization and real farmer usability testing remain outstanding.
+
+Navigation is grouped by farmer task. The local checklist can be reset for a new inspection and reports storage-write failures rather than claiming success.

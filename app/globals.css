@@ -1976,3 +1976,11 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .workspace-session-controls p{font-size:14px;line-height:1.6;color:var(--ink-soft);margin:5px 0 0}
 @media(max-width:700px){.farmer-steps{grid-template-columns:1fr}.farmer-steps>a{min-height:160px;padding:20px}.workspace-session-controls{flex-direction:column;align-items:stretch}.farmer-summary p{font-size:15px}.platform-content .crop-intelligence p,.platform-content .crop-intelligence li{font-size:14px}}
 @media print{.report-age{display:none!important}}
+
+.nav-group{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nav-group-label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);padding-left:3px}
+.nav-group>div{display:flex;gap:10px;flex-wrap:wrap}
+.platform-nav{gap:18px 24px}
+.crop-journal-privacy{flex-wrap:wrap}
+.platform-content .crop-intelligence p,.platform-content .crop-intelligence li,.platform-content .fm-planner p,.platform-content .fm-planner label{font-size:max(13px,1em)}
+@media(max-width:1100px){.platform-header .platform-nav.is-open{grid-template-columns:1fr;gap:14px}.nav-group>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}.platform-nav .nav-group a{min-height:44px;font-size:14px;display:flex;align-items:center}}

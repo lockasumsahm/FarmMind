@@ -87,6 +87,7 @@ export function CropIntelligence({
   const [journalNote, setJournalNote] = useState("");
   const [journalCategory, setJournalCategory] = useState("Field scouting");
   const [checkedTasks, setCheckedTasks] = useState<string[]>([]);
+  const [storageNotice,setStorageNotice]=useState("");
 
   const journalStorageKey = "farmmind.crop-journal.v1:" + fieldKey + ":" + crop.toLowerCase();
   const taskStorageKey = journalStorageKey + ":tasks";
@@ -152,9 +153,9 @@ export function CropIntelligence({
       : [...checkedTasks, task];
     setCheckedTasks(next);
     try {
-      localStorage.setItem(taskStorageKey, JSON.stringify(next));
+      localStorage.setItem(taskStorageKey, JSON.stringify(next));setStorageNotice("");
     } catch {
-      // The checklist remains usable for this session if local storage is unavailable.
+      setStorageNotice("Checklist changes could not be saved to this browser.");
     }
   }
 
@@ -170,9 +171,9 @@ export function CropIntelligence({
     setJournalEntries(next);
     setJournalNote("");
     try {
-      localStorage.setItem(journalStorageKey, JSON.stringify(next));
+      localStorage.setItem(journalStorageKey, JSON.stringify(next));setStorageNotice("");
     } catch {
-      // The entry remains visible for this session if local storage is unavailable.
+      setStorageNotice("This note is visible now but could not be saved to this browser.");
     }
   }
 
@@ -180,9 +181,9 @@ export function CropIntelligence({
     const next = journalEntries.filter((entry) => entry.id !== id);
     setJournalEntries(next);
     try {
-      localStorage.setItem(journalStorageKey, JSON.stringify(next));
+      localStorage.setItem(journalStorageKey, JSON.stringify(next));setStorageNotice("");
     } catch {
-      // Keep the updated list in memory if local storage is unavailable.
+      setStorageNotice("The deletion could not be saved. The note may return after a refresh.");
     }
   }
 
@@ -322,7 +323,7 @@ export function CropIntelligence({
         ) : null}
 
         {activeTab === "journal" ? (
-          <div className="crop-journal-layout">
+          <div className="crop-journal-layout">{storageNotice?<p className="scan-help" role="alert">{storageNotice}</p>:null}
             <section className="crop-journal-checklist">
               <div className="crop-panel-kicker"><ClipboardCheck size={14} /> FIELD TASK CHECKLIST</div>
               <h4>{selectedStage?.name ?? "Routine crop scouting"}</h4>
@@ -336,7 +337,7 @@ export function CropIntelligence({
                   </label>
                 ))}
               </div>
-              <div className="crop-journal-privacy"><ShieldCheck size={13} /> Checklist saved locally on this browser only.</div>
+              <div className="crop-journal-privacy"><ShieldCheck size={13} /> Checklist uses this browser’s storage. Reset when beginning a new inspection. <button type="button" className="secondary-button" onClick={()=>{setCheckedTasks([]);try{localStorage.setItem(taskStorageKey,"[]");setStorageNotice("");}catch{setStorageNotice("Checklist reset could not be saved.");}}}>Reset checklist</button></div>
             </section>
 
             <section className="crop-journal-notes">

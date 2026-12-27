@@ -91,7 +91,7 @@ async function main(){
  await page.getByRole("link",{name:"Crop plan & journal"}).click();await page.waitForURL("**/crop-plan");
  await page.getByRole("tab",{name:"Growth stages"}).click();assert.ok(await page.locator(".crop-stage-detail").count()>0);
  await page.getByRole("tab",{name:"Field journal"}).click();
- await page.locator(".crop-journal-task-list input").first().check();
+ await page.locator(".crop-journal-task-list input").first().check();await page.getByRole("button",{name:"Reset checklist"}).click();assert.equal(await page.locator(".crop-journal-task-list input").first().isChecked(),false);await page.locator(".crop-journal-task-list input").first().check();
  await page.locator(".crop-journal-entry textarea").fill("Automated test observation");await page.getByRole("button",{name:"Save field observation"}).click();
  await page.getByText("Automated test observation",{exact:true}).waitFor();
  await navigate("/water","Water planner");

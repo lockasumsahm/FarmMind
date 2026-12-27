@@ -216,7 +216,7 @@ const ViewContext = createContext<Record<View, ReactNode> | null>(null);
 export function FarmMindView({view}:{view:View}) { const views=useContext(ViewContext); if(!views) throw Error("FarmMind workspace unavailable"); return <>{views[view]}</>; }
 
 function PageIntro({title,description,kicker="FARMMIND / WORKSPACE"}:{title:string;description:string;kicker?:string}){return <div className="platform-intro"><span className="eyebrow">{kicker}</span><h1>{title}</h1><p>{description}</p></div>}
-function EmptyReport(){return <div className="platform-empty"><Satellite size={28}/><h2>No field report yet.</h2><p>Select a field and run a scan first. No example measurements are substituted.</p><Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16}/></Link></div>}
+function EmptyReport(){return <div className="platform-empty"><Satellite size={28}/><h2>No current field report.</h2><p>Choose a field and run a scan. Reports expire after 24 hours; no example measurements are substituted.</p><Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16}/></Link></div>}
 function MarketWorkspace({initialCrop}:{initialCrop:string}){const [commodity,setCommodity]=useState(initialCrop);const [market,setMarket]=useState("");const [request,setRequest]=useState<{crop:string;market:string}|null>(null);return <div className="platform-content"><form className="market-search-panel" onSubmit={e=>{e.preventDefault();const slug=market.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(commodity&&slug)setRequest({crop:commodity,market:slug});}}><label>Crop<select value={commodity} required onChange={e=>setCommodity(e.target.value)}><option value="">Select crop</option>{cropOptions.filter(c=>c!=="Other").map(c=><option key={c}>{c}</option>)}</select></label><label>Market or city<input value={market} onChange={e=>setMarket(e.target.value)} required maxLength={60} placeholder="e.g. Lahore"/></label><button className="primary-link" type="submit">Find reported prices <ArrowRight size={15}/></button></form>{request?<MandiPrices crop={request.crop} market={request.market}/>:<div className="platform-empty"><Database size={24}/><h2>Choose a commodity and market.</h2><p>Reported prices appear only when a connected source returns them.</p></div>}<FarmResources/></div>}
 
 export default function FarmMindApp({children}:{children:ReactNode}) {
@@ -486,7 +486,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   {gpsLoading ? <LoaderCircle className="spin" size={15} /> : <LocateFixed size={15} />}
                   {gpsLoading ? "Finding device location…" : "Use my current location"}
                 </button>
-                <span>Location is requested only after you press this button.</span>
+                <span>Use this only when you are at the field. Otherwise search for its village or enter its coordinates.</span>
               </div>
               {gpsError ? <p className="inline-message">{gpsError}</p> : null}
               {searchError ? <p className="inline-message">{searchError}</p> : null}
@@ -578,7 +578,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               <button className="scan-button" type="submit" disabled={!canScan}>
                 {scanning ? <><LoaderCircle className="spin" size={18} /> Collecting public data…</> : <>Run deep scan <ArrowRight size={18} /></>}
               </button>
-              <div className="form-footnote"><ShieldCheck size={14} /> Field details are included only when you request a scan. Saved fields remain in this browser.</div>
+              <div className="form-footnote"><ShieldCheck size={14} /> A scan sends the selected field details to FarmMind. Completed reports stay in this browser tab for up to 24 hours. Saved farms are stored separately.</div>
             </form>
 
             <div className="location-panel">
@@ -620,7 +620,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
         ) : null}
 
 </>,
-    "/report": <><PageIntro title="Field intelligence report." description="Source-linked observations and forecast context for your latest scan."/>{fieldContext}{visibleScan?<div className="report-age" role="status"><span>{restored?"Restored from this browser tab · ":""}Report generated {localTimestamp(visibleScan.generatedAt)}. {now-Date.parse(visibleScan.generatedAt)>6*3600000?"Conditions may have changed. Run a new scan before an important decision.":"Check each source date before acting."}</span><Link href="/scan">Refresh field data</Link></div>:null}{        visibleScan && scan ? (
+    "/report": <><PageIntro title="Field intelligence report." description="Source-linked observations and forecast context for your latest scan."/>{fieldContext}{visibleScan?<div className="report-age" role="status"><span>{sessionNotice?sessionNotice+" · ":""}{restored?"Restored from this browser tab · ":""}Report generated {localTimestamp(visibleScan.generatedAt)}. {now-Date.parse(visibleScan.generatedAt)>6*3600000?"Conditions may have changed. Run a new scan before an important decision.":"Check each source date before acting."}</span><Link href="/scan">Refresh field data</Link></div>:null}{        visibleScan && scan ? (
           <section className="report-section" id="scan-report">
             <div className="report-topline">
               <div><div className="eyebrow"><span>04</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
@@ -821,8 +821,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     <header className="site-header platform-header">
       <Link href="/" className="brand" aria-label="FarmMind home"><span className="brand-mark"><Leaf size={19} strokeWidth={1.8}/></span><span className="brand-name">farm<span>mind</span></span><span className="brand-edition">FIELD INTELLIGENCE</span></Link>
       <nav id="primary-navigation" aria-label="Primary navigation" className={"header-nav platform-nav"+(mobileNavOpen?" is-open":"")}>
-        {navigation.map(([href,title])=><Link key={href} href={href} aria-current={pathname===href?"page":undefined} onClick={()=>setMobileNavOpen(false)}>{title}</Link>)}
-        <Link href="/guide" onClick={()=>setMobileNavOpen(false)}>Farmer guide</Link>
+        {[{title:"Get started",urls:["/","/scan","/report","/workspace"]},{title:"Field tools",urls:["/satellite","/crop-doctor","/crop-plan","/water"]},{title:"Learn & markets",urls:["/crops","/markets","/research"]}].map(group=><div className="nav-group" key={group.title}><span className="nav-group-label">{group.title}</span><div>{navigation.filter(([href])=>group.urls.includes(href)).map(([href,title])=><Link key={href} href={href} aria-current={pathname===href?"page":undefined} onClick={()=>setMobileNavOpen(false)}>{title}</Link>)}{group.title==="Learn & markets"?<Link href="/guide" onClick={()=>setMobileNavOpen(false)}>Farmer guide</Link>:null}</div></div>)}
       </nav>
       <button type="button" className="mobile-nav-toggle" aria-label={mobileNavOpen?"Close navigation":"Open navigation"} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={()=>setMobileNavOpen(open=>!open)}>{mobileNavOpen?<X size={19}/>:<Menu size={19}/>}</button>
     </header>
