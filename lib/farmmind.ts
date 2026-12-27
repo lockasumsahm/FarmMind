@@ -247,7 +247,7 @@ async function getNdvi(latitude:number,longitude:number,boundary?:Array<{lat:num
     return {
       series:modis.series,
       status:sourceStatus("ndvi","NASA MODIS NDVI fallback (250 m)",modis.status.status,
-        "Sentinel-2 point sampling was unavailable: "+sentinel.detail+" MODIS fallback: "+modis.status.detail,
+        "Sentinel-2 field sampling was unavailable: "+sentinel.detail+" MODIS fallback uses only the selected coordinate: "+modis.status.detail,
         modis.status.dataAsOf,"https://modis.ornl.gov/")
     };
   }
