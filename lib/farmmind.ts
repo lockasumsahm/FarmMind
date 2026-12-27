@@ -244,7 +244,7 @@ async function getNdvi(latitude:number,longitude:number):Promise<NdviResult> {
   if(modis.series.length){
     return {
       series:modis.series,
-      status:sourceStatus("ndvi","NASA MODIS NDVI fallback (250 m)",modis.status,
+      status:sourceStatus("ndvi","NASA MODIS NDVI fallback (250 m)",modis.status.status,
         "Sentinel-2 point sampling was unavailable: "+sentinel.detail+" MODIS fallback: "+modis.status.detail,
         modis.status.dataAsOf,"https://modis.ornl.gov/")
     };
