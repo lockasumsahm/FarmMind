@@ -31,3 +31,36 @@ test("restores matching keys and rolls back on storage failure",()=>{
  assert.equal(data.get("farmmind.saved-fields.v1"),"[]");assert.equal(data.get("other"),"keep");
  assert.equal(restoreSnapshot(store,{version:1,records:{"farmmind.saved-fields.v1":"[]"}}),1);
 });
+
+
+const {HISTORY_KEY,HISTORY_LIMIT,readHistory,saveHistory,compareVegetation,fieldIdentity}=mod.exports;
+// Synthetic records are test fixtures only. The application saves actual scan values.
+const record={id:"a",place:"Test",generatedAt:"2026-12-01T12:00:00Z",latitude:30.19,longitude:71.47,crop:"Wheat",plantingDate:"2026-11-15",variety:null,boundary:null,ndvi:.3,ndviDate:"2026-11-30",ndviSource:"Sentinel-2 L2A NDVI (10 m)",moisture:.5,moistureDate:"2026-11-30",availableSources:5};
+const newer={...record,id:"b",generatedAt:"2026-12-10T12:00:00Z",ndvi:.4,ndviDate:"2026-12-09"};
+test("history stores actual fields, deduplicates a report, and validates backups",()=>{
+ const data=new Map();const store={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ assert.equal(saveHistory(store,record),"saved");
+ assert.equal(saveHistory(store,{...record,id:"duplicate"}),"duplicate");
+ assert.equal(readHistory(data.get(HISTORY_KEY)).length,1);
+ assert.ok(validateSnapshot({version:1,records:{[HISTORY_KEY]:data.get(HISTORY_KEY)}}));
+ assert.equal(validateSnapshot({version:1,records:{[HISTORY_KEY]:JSON.stringify([{...record,ndvi:1.5}])}}),null);
+ assert.throws(()=>readHistory("{"),/damaged/);
+});
+test("history rejects missing provenance, invalid dates and out-of-range values",()=>{
+ for(const patch of [{ndviDate:null},{ndviSource:null},{latitude:91},{moisture:1.1},{generatedAt:"invalid"},{availableSources:6}]){
+  assert.equal(validateSnapshot({version:1,records:{[HISTORY_KEY]:JSON.stringify([{...record,...patch}])}}),null);
+ }
+});
+test("same-field comparison requires new observation dates and matching products",()=>{
+ assert.ok(Math.abs(compareVegetation(record,newer).delta-.1)<1e-9);
+ for(const patch of [{ndviDate:record.ndviDate},{ndviDate:"2026-11-29"},{ndviSource:"NASA MODIS NDVI fallback (250 m)"},{ndvi:null},{crop:"Rice"},{latitude:31},{plantingDate:"2026-11-16"},{boundary:[{lat:30,lon:71},{lat:30,lon:72},{lat:31,lon:72}]}]){
+  assert.equal(compareVegetation(record,{...newer,...patch}).delta,null);
+ }
+ assert.equal(compareVegetation(newer,record).delta,null);
+});
+test("history limit and storage failure never silently discard older records",()=>{
+ const full=Array.from({length:HISTORY_LIMIT},(_,i)=>({...record,id:String(i),generatedAt:new Date(Date.parse(record.generatedAt)+i*1000).toISOString()}));
+ const raw=JSON.stringify(full);const store={getItem:()=>raw,setItem:()=>{throw Error("must not write")}};
+ assert.throws(()=>saveHistory(store,newer),/History is full/);
+ assert.throws(()=>saveHistory({getItem:()=>null,setItem:()=>{throw Error("quota")}},record),/quota/);
+});

@@ -202,3 +202,8 @@ Navigation uses actual Next.js routes and a shared in-memory field context. The 
 Three-step onboarding, Urdu quick guidance, field-check summary, and crop journals independent of the scan. Validated completed reports are retained in tab session storage for up to 24 hours and invalidated when field inputs change. Clear active field removes the session report but leaves saved fields and journals intact. Full Urdu/Punjabi localization and real farmer usability testing remain outstanding.
 
 Navigation is grouped by farmer task. The local checklist can be reset for a new inspection and reports storage-write failures rather than claiming success.
+
+
+## Saved field history
+
+The `/history` page stores up to 40 manually saved compact observations per browser. Save from an actual field report; each record preserves the scan timestamp, original satellite observation date, source, coordinates, crop and boundary, plus the FAO WaPOR date and value when available. Comparisons require the same field geometry, crop, planting date and variety, matching satellite product, and a genuinely newer observation date. No historical reading is invented. History is included in local and optional cloud workspace backups; the history-only export can be restored through My workspace. No background monitoring is performed. The archive is not a validated crop-health measure.

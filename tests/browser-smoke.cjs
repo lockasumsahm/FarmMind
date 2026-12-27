@@ -88,7 +88,11 @@ async function main(){
  await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor({timeout:15000});assert.equal(new URL(page.url()).pathname,"/report");assert.equal(await page.locator("#crop-select").count(),0);
  await page.getByRole("heading",{name:"What should I check today?"}).waitFor();
  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#scan-report").waitFor({timeout:15000});assert.match(await page.locator(".report-age").innerText(),/Restored from this browser tab/);
- await page.getByRole("link",{name:"Crop plan & journal"}).click();await page.waitForURL("**/crop-plan");
+ await page.getByRole("button",{name:"Save observation",exact:true}).click();await page.getByText("Observation saved on this device.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Save observation",exact:true}).click();await page.getByText("This observation is already saved.",{exact:true}).waitFor();
+ await navigate("/history","Field history");await page.locator(".history-record").waitFor();assert.equal(await page.locator(".history-record").count(),1);
+ await page.reload({waitUntil:"domcontentloaded"});await page.locator(".history-record").waitFor();const historyDownload=page.waitForEvent("download");await page.getByRole("button",{name:"Export history backup"}).click();assert.equal((await historyDownload).suggestedFilename(),"farmmind-field-history.json");
+ await navigate("/report","Field report");await page.getByRole("link",{name:"Crop plan & journal"}).click();await page.waitForURL("**/crop-plan");
  await page.getByRole("tab",{name:"Growth stages"}).click();assert.ok(await page.locator(".crop-stage-detail").count()>0);
  await page.getByRole("tab",{name:"Field journal"}).click();
  await page.locator(".crop-journal-task-list input").first().check();await page.getByRole("button",{name:"Reset checklist"}).click();assert.equal(await page.locator(".crop-journal-task-list input").first().isChecked(),false);await page.locator(".crop-journal-task-list input").first().check();
