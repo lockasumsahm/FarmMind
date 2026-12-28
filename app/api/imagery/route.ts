@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 40;
 
 const coordinate = (min:number,max:number) => z.string().trim()
-  .regex(/^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/, "Coordinate must be a decimal number")
+  .regex(/^-?(?:\d+(?:\.\d*)?|\.\d+)$/, "Coordinate must be a decimal number")
   .transform(Number)
   .refine(value=>Number.isFinite(value)&&value>=min&&value<=max, "Coordinate is outside the supported range");
 
