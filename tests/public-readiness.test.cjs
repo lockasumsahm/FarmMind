@@ -38,6 +38,7 @@ const errorPage=read("app/error.tsx");
 const loadingPage=read("app/loading.tsx");
 const httpSecuritySource=read("lib/http-security.ts");
 const cloudConfig=read("lib/cloud-config.ts");
+const cloudSql=read("database/farmmind-cloud.sql");
 
 test("01 · scan coordinates enforce the supported latitude range",()=>{
   assert.match(scanRoute,/latitude:\s*z\.number\(\)\.finite\(\)\.min\(-60\)\.max\(60\)/);
@@ -242,4 +243,13 @@ test("SoilGrids raster downloads are bounded before GeoTIFF parsing and incomple
 test("satellite catalogue accepts valid decimal coordinates and rejects out-of-range values",()=>{
   assert.match(imageryRoute,/\.transform\(Number\)/);
   assert.match(imageryRoute,/value>=min&&value<=max/);
+});
+
+test("cloud archive SQL enforces account-scoped row-level security",()=>{
+  assert.match(cloudSql,/enable row level security/i);
+  assert.match(cloudSql,/revoke all on public\.farmmind_records from public, anon, authenticated/i);
+  assert.match(cloudSql,/using \(\(select auth\.uid\(\)\) = user_id\)/i);
+  assert.match(cloudSql,/with check \(\(select auth\.uid\(\)\) = user_id\)/i);
+  assert.match(cloudSql,/payload jsonb not null check/i);
+  assert.doesNotMatch(cloudSql,/grant[^;]*update/i);
 });
