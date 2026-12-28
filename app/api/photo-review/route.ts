@@ -1,4 +1,4 @@
-import { rateLimitResponse, readRequestBytes } from "@/lib/http-security";
+import { rateLimitResponse, readRequestBytes, sameOriginRequest } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -21,6 +21,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if(!sameOriginRequest(request))return NextResponse.json({error:"Cross-origin requests are not allowed."},{status:403});
   const limited = await rateLimitResponse(request,{bucket:"photo-review",limit:5,windowMs:60*60_000});
   if (limited) return limited;
   const declaredLength = Number(request.headers.get("content-length") ?? 0);

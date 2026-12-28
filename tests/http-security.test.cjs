@@ -10,7 +10,7 @@ function load(relative){
  new Function("require","module","exports",compiled)(require,mod,mod.exports);
  return mod.exports;
 }
-const {consumeMemoryRateLimit,readRequestBytes,rateLimitResponse}=load("lib/http-security.ts");
+const {consumeMemoryRateLimit,readRequestBytes,rateLimitResponse,sameOriginRequest}=load("lib/http-security.ts");
 test("rate limits are isolated by identity and reset at the window boundary",()=>{
  const policy={bucket:"unit",limit:2,windowMs:1000};
  assert.equal(consumeMemoryRateLimit("user-a",policy,1000).allowed,true);
@@ -60,4 +60,12 @@ test("production rate limiting does not trust spoofable X-Forwarded-For values",
   if(previous.url===undefined)delete process.env.UPSTASH_REDIS_REST_URL;else process.env.UPSTASH_REDIS_REST_URL=previous.url;
   if(previous.token===undefined)delete process.env.UPSTASH_REDIS_REST_TOKEN;else process.env.UPSTASH_REDIS_REST_TOKEN=previous.token;
  }
+});
+
+test("same-origin guard blocks cross-site browser requests and allows app and non-browser requests",()=>{
+ assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan",{headers:{origin:"https://farmmind.example"}})),true);
+ assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan",{headers:{origin:"https://attacker.example"}})),false);
+ assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan",{headers:{origin:"null"}})),false);
+ assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan")),true);
+ assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan",{headers:{"sec-fetch-site":"cross-site"}})),false);
 });

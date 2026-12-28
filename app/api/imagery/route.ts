@@ -1,4 +1,4 @@
-import { rateLimitResponse } from "@/lib/http-security";
+import { rateLimitResponse, sameOriginRequest } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -77,6 +77,7 @@ async function searchCollection(collection:string,latitude:number,longitude:numb
 }
 
 export async function GET(request:Request) {
+  if(!sameOriginRequest(request))return NextResponse.json({error:"Cross-origin requests are not allowed."},{status:403});
   const limited=await rateLimitResponse(request,{bucket:"imagery",limit:20,windowMs:10*60_000});
   if(limited)return limited;
   const url=new URL(request.url);

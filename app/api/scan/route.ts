@@ -1,5 +1,5 @@
 import { measureBoundary } from "@/lib/field-planning";
-import { rateLimitResponse, readRequestBytes } from "@/lib/http-security";
+import { rateLimitResponse, readRequestBytes, sameOriginRequest } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { runFarmScan } from "@/lib/farmmind";
@@ -22,6 +22,7 @@ const inputSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    if(!sameOriginRequest(request))return NextResponse.json({error:"Cross-origin requests are not allowed."},{status:403});
     const limited = await rateLimitResponse(request,{bucket:"scan",limit:8,windowMs:10*60_000});
     if (limited) return limited;
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {

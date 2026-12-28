@@ -1,10 +1,11 @@
-import { rateLimitResponse } from "@/lib/http-security";
+import { rateLimitResponse, sameOriginRequest } from "@/lib/http-security";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if(!sameOriginRequest(request))return NextResponse.json({error:"Cross-origin requests are not allowed."},{status:403});
   const limited = await rateLimitResponse(request,{bucket:"geocode",limit:60,windowMs:60_000});
   if (limited) return limited;
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";

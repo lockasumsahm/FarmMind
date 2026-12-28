@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { rateLimitResponse } from "@/lib/http-security";
+import { rateLimitResponse, sameOriginRequest } from "@/lib/http-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,6 +89,7 @@ async function load(crop:string,market:string) {
 }
 
 export async function GET(request:Request) {
+  if(!sameOriginRequest(request))return NextResponse.json({error:"Cross-origin requests are not allowed."},{status:403});
   const limited=await rateLimitResponse(request,{bucket:"mandi-prices",limit:20,windowMs:10*60_000});
   if(limited)return limited;
   const url=new URL(request.url);
