@@ -57,6 +57,6 @@ A successful build is not proof of agronomic accuracy or farmer benefit. Do not 
 
 ### Technical release checks (required)
 
-- Run `npm run audit` and resolve high/critical production dependency advisories; the CI security gate must pass.
+- Run `npm run audit` and resolve high/critical dependency advisories across production and development packages; the CI security gate must pass.
 - Confirm both representative scans return valid source metadata, with at least one usable forecast and one quality-screened satellite observation across the two locations. Partial soil coverage is acceptable only if missing layers remain null and visible as unavailable.
 - Confirm the live deployed version matches the tested commit. Check optional services using actual configured production credentials; missing credentials, anonymous cloud access checks and account-form tests do not establish successful AI reviews, price retrieval or email delivery.

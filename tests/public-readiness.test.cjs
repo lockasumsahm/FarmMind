@@ -224,3 +224,9 @@ test("30 · public integrations, release metadata and browser security are ready
   assert.match(cloudConfig,/sb_publishable_/);
   assert.doesNotMatch(cloudConfig,/service_role|SUPABASE_SERVICE_ROLE_KEY/i);
 });
+
+test("field bulletin does not describe modelled or gridded values as verified observations",()=>{
+  assert.doesNotMatch(farmmind,/Verified observations are ready/);
+  assert.match(farmmind,/Source data is ready for field review/);
+  assert.match(farmmind,/These are remote-sensing and modelled indicators, not direct field measurements/);
+});

@@ -49,7 +49,7 @@ FarmMind is a Next.js App Router application with a client-side field workspace 
 
 GitHub Actions runs:
 
-1. High/critical production dependency audit.
+1. High/critical full dependency audit.
 2. TypeScript verification.
 3. Unit and public-readiness suites.
 4. Sentinel-2 asset-discovery test.

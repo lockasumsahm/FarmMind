@@ -601,8 +601,8 @@ function buildBulletin(
   const latest = ndvi.series.length ? ndvi.series[ndvi.series.length - 1] : null;
   const trend = calculateNdviTrend(ndvi.series);
   const headline = latest || weather.status.status !== "unavailable" || soil.status.status !== "unavailable"
-    ? "Verified observations are ready for field review"
-    : "The connected public feeds returned limited field observations";
+    ? "Source data is ready for field review"
+    : "The connected public feeds returned limited usable data";
 
   const facts: string[] = [];
   if (latest) facts.push( "The latest quality-screened NDVI from " + ndvi.status.name + " is " + latest.ndvi.toFixed(3) + " on " + latest.date + ".");
