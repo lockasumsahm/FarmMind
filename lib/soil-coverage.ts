@@ -11,6 +11,29 @@ const layers = [
   { key: "cec", property: "cec", factor: 10, unit: "cmol(c)/kg", min: 0, max: 200 }
 ] as const;
 
+async function readLimitedArrayBuffer(response:Response,maxBytes:number):Promise<ArrayBuffer|null>{
+  const declared=Number(response.headers.get("content-length")??0);
+  if(Number.isFinite(declared)&&declared>maxBytes)return null;
+  if(!response.body)return null;
+  const reader=response.body.getReader();
+  const chunks:Uint8Array[]=[];
+  let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(!value)continue;
+      total+=value.byteLength;
+      if(total>maxBytes){await reader.cancel().catch(()=>undefined);return null;}
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock();}
+  const output=new Uint8Array(total);
+  let offset=0;
+  for(const chunk of chunks){output.set(chunk,offset);offset+=chunk.byteLength;}
+  return output.buffer;
+}
+
 async function fetchLayer(layer: typeof layers[number], lat: number, lon: number): Promise<SoilValue | null> {
   try {
     const delta = 0.004;
@@ -22,12 +45,10 @@ async function fetchLayer(layer: typeof layers[number], lat: number, lon: number
     });
     p.append("SUBSET", "long(" + (lon-delta) + "," + (lon+delta) + ")");
     p.append("SUBSET", "lat(" + (lat-delta) + "," + (lat+delta) + ")");
-    const response = await fetch("https://maps.isric.org/mapserv?" + p.toString(), {signal: AbortSignal.timeout(12000), next:{revalidate:2592000}});
+    const response = await fetch("https://maps.isric.org/mapserv?" + p.toString(), {signal: AbortSignal.timeout(12000), cache:"no-store"});
     if (!response.ok) return null;
-    const size = Number(response.headers.get("content-length") || 0);
-    if (size > 1000000) return null;
-    const bytes = await response.arrayBuffer();
-    if (bytes.byteLength < 8 || bytes.byteLength > 1000000) return null;
+    const bytes = await readLimitedArrayBuffer(response,1000000);
+    if (!bytes || bytes.byteLength < 8) return null;
     const tiff = await fromArrayBuffer(bytes);
     const image = await tiff.getImage();
     const [west,south,east,north] = image.getBoundingBox();
