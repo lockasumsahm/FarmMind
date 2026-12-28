@@ -1,5 +1,7 @@
 export function getSiteUrl(): URL | null {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const vercelProductionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const raw = configured || (vercelProductionHost ? "https://" + vercelProductionHost : "https://farm-mind-two.vercel.app");
   if (!raw) return null;
   try {
     const url = new URL(raw);

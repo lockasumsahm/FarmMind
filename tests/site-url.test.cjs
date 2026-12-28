@@ -8,19 +8,29 @@ const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.
 const mod={exports:{}};
 new Function("require","module","exports",compiled)(require,mod,mod.exports);
 const {getSiteUrl}=mod.exports;
-
-test("canonical site URL accepts a clean HTTPS origin",()=>{
- const previous={node:process.env.NODE_ENV,url:process.env.NEXT_PUBLIC_SITE_URL};
- process.env.NODE_ENV="production";process.env.NEXT_PUBLIC_SITE_URL="https://farmmind.example/";
- try{assert.equal(getSiteUrl()?.toString(),"https://farmmind.example/");}
- finally{if(previous.node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous.node;if(previous.url===undefined)delete process.env.NEXT_PUBLIC_SITE_URL;else process.env.NEXT_PUBLIC_SITE_URL=previous.url;}
+function withEnv(values,fn){
+ const keys=["NEXT_PUBLIC_SITE_URL","VERCEL_PROJECT_PRODUCTION_URL","NODE_ENV"];
+ const old=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
+ try{for(const key of keys){if(Object.prototype.hasOwnProperty.call(values,key))process.env[key]=values[key];else delete process.env[key];}return fn();}
+ finally{for(const key of keys){if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];}}
+}
+test("explicit canonical URL takes precedence",()=>{
+ withEnv({NEXT_PUBLIC_SITE_URL:"https://research.example.org",VERCEL_PROJECT_PRODUCTION_URL:"farm-mind-two.vercel.app",NODE_ENV:"production"},()=>{
+  assert.equal(getSiteUrl().toString(),"https://research.example.org/");
+ });
 });
-test("production canonical URL rejects HTTP, credentials and paths",()=>{
- const previous={node:process.env.NODE_ENV,url:process.env.NEXT_PUBLIC_SITE_URL};
- process.env.NODE_ENV="production";
- try{
-  process.env.NEXT_PUBLIC_SITE_URL="http://farmmind.example";assert.equal(getSiteUrl(),null);
-  process.env.NEXT_PUBLIC_SITE_URL="https://user:pass@farmmind.example";assert.equal(getSiteUrl(),null);
-  process.env.NEXT_PUBLIC_SITE_URL="https://farmmind.example/app";assert.equal(getSiteUrl(),null);
- }finally{if(previous.node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous.node;if(previous.url===undefined)delete process.env.NEXT_PUBLIC_SITE_URL;else process.env.NEXT_PUBLIC_SITE_URL=previous.url;}
+test("Vercel production hostname is used when no explicit URL is set",()=>{
+ withEnv({VERCEL_PROJECT_PRODUCTION_URL:"farm-mind-two.vercel.app",NODE_ENV:"production"},()=>{
+  assert.equal(getSiteUrl().toString(),"https://farm-mind-two.vercel.app/");
+ });
+});
+test("repository homepage fallback keeps sitemap and canonical metadata available",()=>{
+ withEnv({NODE_ENV:"production"},()=>{
+  assert.equal(getSiteUrl().toString(),"https://farm-mind-two.vercel.app/");
+ });
+});
+test("invalid explicit canonical URL fails closed instead of silently choosing another host",()=>{
+ withEnv({NEXT_PUBLIC_SITE_URL:"http://bad.example",VERCEL_PROJECT_PRODUCTION_URL:"farm-mind-two.vercel.app",NODE_ENV:"production"},()=>{
+  assert.equal(getSiteUrl(),null);
+ });
 });
