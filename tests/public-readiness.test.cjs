@@ -20,6 +20,8 @@ const security=load("lib/http-security.ts");
 const modis=load("lib/modis-quality.ts");
 const scanRoute=read("app/api/scan/route.ts");
 const farmmind=read("lib/farmmind.ts");
+const soilCoverage=read("lib/soil-coverage.ts");
+const imageryRoute=read("app/api/imagery/route.ts");
 const photoRoute=read("app/api/photo-review/route.ts");
 const mandiRoute=read("app/api/mandi-prices/route.ts");
 const imageryRoute=read("app/api/imagery/route.ts");
@@ -229,4 +231,16 @@ test("field bulletin does not describe modelled or gridded values as verified ob
   assert.doesNotMatch(farmmind,/Verified observations are ready/);
   assert.match(farmmind,/Source data is ready for field review/);
   assert.match(farmmind,/These are remote-sensing and modelled indicators, not direct field measurements/);
+});
+
+test("SoilGrids raster downloads are bounded before GeoTIFF parsing and incomplete values can be retried",()=>{
+  assert.match(soilCoverage,/readLimitedArrayBuffer\(response,1000000\)/);
+  assert.match(soilCoverage,/total>maxBytes/);
+  assert.match(soilCoverage,/cache:"no-store"/);
+  assert.doesNotMatch(soilCoverage,/revalidate:2592000/);
+  assert.match(soilCoverage,/complete\?SOIL_CACHE_TTL:10\*60\*1000/);
+});
+test("satellite catalogue accepts valid decimal coordinates and rejects out-of-range values",()=>{
+  assert.match(imageryRoute,/\.transform\(Number\)/);
+  assert.match(imageryRoute,/value>=min&&value<=max/);
 });
