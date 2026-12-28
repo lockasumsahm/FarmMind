@@ -18,6 +18,7 @@ export async function GET() {
     status: "ok",
     service: "FarmMind API",
     warnings,
+    runtimeReadiness: warnings.length ? "degraded" : "configured",
     checkedAt: new Date().toISOString(),
     capabilities: {
       // Public providers are queried when a farmer requests a scan; this endpoint does not probe them.
