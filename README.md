@@ -90,7 +90,7 @@ The crop knowledge references include the [Punjab Agriculture Department crop pr
 
 The browser location button calls the device geolocation API only after the user explicitly presses it. The browser controls the permission prompt, and browser geolocation generally requires HTTPS (or localhost). FarmMind uses the returned point for the requested scan and does not run continuous location tracking. MODIS, weather, soil and imagery responses are cached server-side according to each provider's update cadence to reduce repeated upstream requests.
 
-The field book can save up to 12 farm locations in the current browser's local storage. It is local to that browser and device; there is no account sync or cloud backup. Crop checklists and up to 50 field journal entries per field-and-crop combination are also saved locally; clearing browser data removes them. The generated field report can be printed or saved as PDF using the browser print dialog.
+The field book can save up to 12 farm locations in the current browser's local storage. Crop checklists and up to 50 field journal entries per field-and-crop combination are also saved locally; clearing browser data removes them. Users can export and restore a validated local backup without an account. An optional Supabase workspace supports manual, account-scoped cloud archives of fieldbooks/journals and dated scan reports; it is not continuous synchronization, and public registration/password recovery must remain disabled until production email delivery is verified. The generated field report can be printed or saved as PDF using the browser print dialog.
 
 The satellite gallery searches public STAC catalogues for real Sentinel-2 L2A and Landsat Collection 2 Level-2 acquisitions around the selected point. Scene dates, platform and cloud-cover values come from catalogue metadata. Sentinel-2 is not live video; acquisition frequency, cloud cover and catalogue ingestion determine what is available.
 
@@ -103,6 +103,16 @@ The crop photo reviewer accepts JPEG, PNG and WebP images up to 4 MB. It is opti
 NASA MODIS ORNL, NASA POWER, FAO WaPOR and the public Earth Search catalogue use endpoints without developer keys. Open-Meteo forecast/geocoding uses its free non-commercial service, subject to provider terms and quotas. SoilGrids uses public WCS and REST services. Map tiles are subject to OpenStreetMap's usage policy. Do not assume these services offer guaranteed availability or unrestricted commercial use.
 
 The main scan and field bulletin do not require or send requests to an AI provider. Photo preview and crop guides work without a key; optional AI-assisted photo review requires a separately configured OPENAI_API_KEY and may incur charges. Never put secrets in source code or public environment variables. No paid service is automatically enabled.
+
+## Technical documentation
+
+- Architecture and data-flow overview: ARCHITECTURE.md
+- Data dictionary and units: DATA_DICTIONARY.md
+- Production deployment checklist: DEPLOYMENT_CHECKLIST.md
+- 30-point public-readiness audit: PUBLIC_READINESS_30_POINT_AUDIT.md
+- Farmer pilot protocol: FARMER_PILOT.md
+
+The in-app Research & methodology page explains the source register, spatial and temporal resolution, calculations, interpretation rules and limitations. Every scan includes a generated timestamp and provider-specific observation dates where available.
 
 ## Run locally
 

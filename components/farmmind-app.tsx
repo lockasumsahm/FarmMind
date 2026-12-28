@@ -42,6 +42,7 @@ import { BoundaryPlanner, WaterPlanner, FarmResources } from "@/components/field
 import { CropIntelligence, CropLibrary } from "@/components/crop-intelligence";
 import { MandiPrices } from "@/components/mandi-prices";
 import FieldHistory,{SaveFieldHistory} from "@/components/field-history";
+import ResearchMethodology from "@/components/research-methodology";
 
 type Place = {
   id?: number;
@@ -815,20 +816,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     "/markets": <><PageIntro title="Market intelligence." description="Explore reported wholesale rates and official Pakistani market information."/><MarketWorkspace initialCrop={crop}/></>,
     "/history": <><PageIntro title="Your field over time." description="Keep a record of what was available on each visit. Compare dated readings without confusing old observations with new ones."/><div className="platform-content"><FieldHistory/></div></>,
     "/workspace": <><PageIntro title="Your farm workspace." description="Manage saved fields and portable backups. Cloud archive is optional."/>{fieldContext}<div className="platform-content"><div className="workspace-session-controls"><div><strong>Active field and report</strong><p>Completed reports are retained in this browser tab for up to 24 hours. Clearing the active field does not delete saved farms or journals.</p>{sessionNotice?<p role="status">{sessionNotice}</p>:null}</div><button type="button" className="secondary-button" onClick={clearActiveField}>Clear active field</button></div><div className="workspace-history-link"><Link href="/history"><CalendarDays size={18}/> View saved field history <ArrowRight size={15}/></Link><p>Keep dated observations separate from the temporary report.</p></div>{fieldTools("fieldbook")}</div><CloudWorkspace scan={visibleScan}/></>,
-    "/research": <><PageIntro title="Research & methodology." description="Understand where the data comes from, its resolution, and the limits of field screening."/>        <section className="method-section" id="method">
-          <div className="method-heading">
-            <div className="eyebrow"><span>09</span> THE METHOD</div>
-            <h2>Evidence in.<br /><em>Interpretation out.</em></h2>
-            <p>FarmMind does not claim to replace a field visit, soil laboratory or local agronomist. It assembles public datasets into a transparent first read.</p>
-          </div>
-          <div className="method-steps">
-            <article><span>01</span><div><Satellite size={19} /><h3>Observe</h3><p>Sentinel-2 provides a 10 m point NDVI sample with cloud screening; quality-screened 250 m MODIS is the fallback.</p></div></article>
-            <article><span>02</span><div><CloudSun size={19} /><h3>Contextualise</h3><p>Hourly and daily weather forecasts add temperature, rainfall, VPD and modelled soil moisture context.</p></div></article>
-            <article><span>03</span><div><Sprout size={19} /><h3>Characterise</h3><p>SoilGrids provides mapped soil properties when its public service is available. No laboratory result is implied.</p></div></article>
-            <article><span>04</span><div><Activity size={19} /><h3>Interpret</h3><p>The field bulletin reports source measurements and cautious checks. WaPOR relative soil moisture is a normalized model estimate, not volumetric soil water. No composite crop-health or yield score is invented.</p></div></article>
-          </div>
-        </section>
-<FarmResources/><div className="platform-content"><div className="platform-empty"><h2>Read the farmer guide.</h2><p>Practical onboarding in English and Urdu.</p><Link href="/guide" className="primary-link">Open guide <ArrowRight size={16}/></Link></div></div></>
+    "/research": <><PageIntro title="Research & methodology." description="Source register, spatial and temporal resolution, calculations, data definitions and limitations for reproducible field screening."/><ResearchMethodology/><FarmResources/><div className="platform-content"><div className="platform-empty"><h2>Read the farmer guide.</h2><p>Practical onboarding in English and Urdu.</p><Link href="/guide" className="primary-link">Open guide <ArrowRight size={16}/></Link></div></div></>
   };
   return <ViewContext.Provider value={views}><div className="app-shell platform-shell">
     <a className="skip-link" href="#main-content">Skip to main content</a>

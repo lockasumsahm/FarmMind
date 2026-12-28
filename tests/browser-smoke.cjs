@@ -68,7 +68,7 @@ async function main(){
  const browser=await chromium.launch({headless:true});const ctx=await browser.newContext({geolocation:{latitude:30.19,longitude:71.47},permissions:["geolocation"],acceptDownloads:true,viewport:{width:390,height:844}});
  const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
  async function navigate(path,label){await page.getByRole("button",{name:"Open navigation"}).click();await page.locator("#primary-navigation").getByRole("link",{name:label,exact:true}).click();await page.waitForURL("**"+path);}
- for(const path of ["/","/scan","/report","/satellite","/crop-doctor","/crops","/crop-plan","/water","/markets","/workspace","/research"]){const res=await fetch(base+path);assert.equal(res.status,200,path);}
+ for(const path of ["/","/scan","/report","/satellite","/crop-doctor","/crops","/crop-plan","/water","/markets","/workspace","/research","/guide","/privacy","/terms","/robots.txt","/sitemap.xml","/api/health"]){const res=await fetch(base+path);assert.equal(res.status,200,path);}
 
  // Block nonessential external presentation assets, not the live server data integrations.
  await page.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===new URL(base).origin?route.continue():route.abort();});
