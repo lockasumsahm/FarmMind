@@ -48,3 +48,18 @@ test("point scans remain single-point when no valid polygon is supplied",()=>{
  assert.deepEqual(getFieldSamplePoints(30.19,71.47,null),[{lat:30.19,lon:71.47}]);
  assert.deepEqual(getFieldSamplePoints(30.19,71.47,[{lat:30.19,lon:71.47}]),[{lat:30.19,lon:71.47}]);
 });
+
+const {stacSearchGeometry}=load("lib/sentinel-ndvi.ts");
+test("Sentinel STAC search uses a closed, counter-clockwise polygon for field scans",()=>{
+ const polygon=[{lat:30.18,lon:71.46},{lat:30.20,lon:71.46},{lat:30.20,lon:71.48},{lat:30.18,lon:71.48}];
+ const geometry=stacSearchGeometry(30.19,71.47,polygon);
+ assert.equal(geometry.type,"Polygon");
+ const ring=geometry.coordinates[0];
+ assert.equal(ring.length,5);
+ assert.deepEqual(ring[0],ring[ring.length-1]);
+ let area=0;for(let i=0;i<ring.length-1;i++)area+=ring[i][0]*ring[i+1][1]-ring[i+1][0]*ring[i][1];
+ assert.ok(area>0,"GeoJSON exterior ring must be counter-clockwise");
+});
+test("Sentinel point scans retain a point geometry when no field polygon is supplied",()=>{
+ assert.deepEqual(stacSearchGeometry(30.19,71.47,null),{type:"Point",coordinates:[71.47,30.19]});
+});

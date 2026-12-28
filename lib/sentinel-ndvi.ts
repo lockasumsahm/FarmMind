@@ -84,6 +84,19 @@ export function calculateNdvi(red:number,nir:number):number|null {
 
 export type FieldPoint = {lat:number;lon:number};
 
+export function stacSearchGeometry(latitude:number,longitude:number,boundary?:FieldPoint[]|null):{type:"Point";coordinates:[number,number]}|{type:"Polygon";coordinates:Array<Array<[number,number]>>}{
+  if(!boundary||boundary.length<3)return {type:"Point",coordinates:[longitude,latitude]};
+  const ring:Array<[number,number]>=boundary.map(point=>[point.lon,point.lat]);
+  const signedArea=ring.reduce((sum,point,index)=>{
+    const next=ring[(index+1)%ring.length];
+    return sum+point[0]*next[1]-next[0]*point[1];
+  },0)/2;
+  // GeoJSON's right-hand rule: the exterior ring is counter-clockwise.
+  if(signedArea<0)ring.reverse();
+  ring.push([ring[0][0],ring[0][1]]);
+  return {type:"Polygon",coordinates:[ring]};
+}
+
 function pointInPolygon(point:FieldPoint,polygon:FieldPoint[]):boolean {
   let inside=false;
   for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
@@ -210,7 +223,7 @@ async function load(latitude:number,longitude:number,boundary?:FieldPoint[]|null
       headers:{"Content-Type":"application/json",Accept:"application/geo+json"},
       body:JSON.stringify({
         collections:["sentinel-2-l2a"],
-        intersects:{type:"Point",coordinates:[longitude,latitude]},
+        intersects:stacSearchGeometry(latitude,longitude,boundary),
         datetime:start.toISOString()+"/"+now.toISOString(),
         limit:40,
         query:{"eo:cloud_cover":{"lt":90}}
