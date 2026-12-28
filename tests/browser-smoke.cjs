@@ -11,6 +11,11 @@ async function main(){
  assert.equal((await post("/api/scan",{...input,plantingDate:"invalid"})).status,400);
  assert.equal((await post("/api/scan",{...input,boundary:[{lat:30.19,lon:71.47},{lat:30.191,lon:71.47}]})).status,400);
  assert.equal((await fetch(base+"/api/imagery")).status,400);
+ for(const query of ["NaN","Infinity","1e999","0x10","  ","91"]){
+  const invalidImagery=await fetch(base+"/api/imagery?latitude="+encodeURIComponent(query)+"&longitude=74.35");
+  assert.equal(invalidImagery.status,400,"Invalid imagery latitude should be rejected: "+query);
+ }
+ assert.equal((await fetch(base+"/api/imagery?latitude=31.52&longitude=181")).status,400);
  const bad=await fetch(base+"/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:"{"});assert.equal(bad.status,400);
  const multanBoundary=[{lat:30.1895,lon:71.4695},{lat:30.1905,lon:71.4695},{lat:30.1905,lon:71.4705},{lat:30.1895,lon:71.4705}];
  const scanRes=await post("/api/scan",{...input,boundary:multanBoundary});assert.equal(scanRes.status,200);const scan=await scanRes.json();

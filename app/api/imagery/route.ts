@@ -6,9 +6,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
 
+const coordinate = (min:number,max:number) => z.string().trim()
+  .regex(/^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/, "Coordinate must be a decimal number")
+  .transform(Number)
+  .refine(value=>Number.isFinite(value)&&value>=min&&value<=max, "Coordinate is outside the supported range");
+
 const inputSchema = z.object({
-  latitude: z.string().trim().min(1).pipe(z.coerce.number().finite().min(-60).max(60)),
-  longitude: z.string().trim().min(1).pipe(z.coerce.number().finite().min(-180).max(180))
+  latitude: coordinate(-60,60),
+  longitude: coordinate(-180,180)
 });
 
 type StacAsset = { href?: string; roles?: string[]; title?: string };
