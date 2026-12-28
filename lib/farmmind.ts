@@ -571,7 +571,7 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
       solar,history,
       status:sourceStatus("solar","NASA POWER agroclimatology",status,
         status==="unavailable"?"NASA POWER returned no valid daily agroclimatology values for this date window."
-          :"Daily grid-cell observations returned for "+history.length+" dates. Includes temperature, rainfall, humidity, wind and solar radiation; recent near-real-time values may be revised. Not a weather-station record.",
+          :"Daily gridded estimates returned for "+history.length+" dates. Includes temperature, rainfall, humidity, wind and solar radiation; recent near-real-time values may be revised. Not a weather-station record.",
         history.length?history[history.length-1].date:null,"https://power.larc.nasa.gov/")
     };
   } catch(error) {
@@ -606,7 +606,7 @@ function buildBulletin(
 
   const facts: string[] = [];
   if (latest) facts.push( "The latest quality-screened NDVI from " + ndvi.status.name + " is " + latest.ndvi.toFixed(3) + " on " + latest.date + ".");
-  if (weather.temperatureNowC !== null) facts.push("Open-Meteo reports " + weather.temperatureNowC.toFixed(1) + " °C at the latest current observation.");
+  if (weather.temperatureNowC !== null) facts.push("Open-Meteo current model output is " + weather.temperatureNowC.toFixed(1) + " °C; this is not a farm weather-station reading.");
   if (weather.temperatureMaxNext7dC !== null) facts.push("The forecast maximum over the next seven days is " + weather.temperatureMaxNext7dC.toFixed(1) + " °C.");
   if (weather.rainNext7dMm !== null) facts.push("Forecast precipitation over the next seven days totals " + weather.rainNext7dMm.toFixed(1) + " mm.");
   if (weather.soilRoot !== null) facts.push("Modelled 9–27 cm soil moisture is " + weather.soilRoot.toFixed(3) + " m³/m³.");
