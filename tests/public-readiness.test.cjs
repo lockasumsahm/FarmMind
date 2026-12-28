@@ -24,7 +24,6 @@ const soilCoverage=read("lib/soil-coverage.ts");
 const imageryRoute=read("app/api/imagery/route.ts");
 const photoRoute=read("app/api/photo-review/route.ts");
 const mandiRoute=read("app/api/mandi-prices/route.ts");
-const imageryRoute=read("app/api/imagery/route.ts");
 const accountRoute=read("app/api/account-config/route.ts");
 const healthRoute=read("app/api/health/route.ts");
 const cloudWorkspace=read("components/cloud-workspace.tsx");
