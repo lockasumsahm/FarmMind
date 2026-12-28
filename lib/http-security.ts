@@ -23,6 +23,9 @@ function digest(value: string): string {
 
 function clientIdentity(request: Request): string {
   const realIp = request.headers.get("x-real-ip")?.trim();
+  // In production, only trust the edge-supplied real-IP header. X-Forwarded-For
+  // can contain client-controlled values when a trusted proxy is absent.
+  if (process.env.NODE_ENV === "production") return realIp || "unknown";
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return realIp || forwarded || "unknown";
 }

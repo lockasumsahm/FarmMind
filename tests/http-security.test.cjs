@@ -43,3 +43,21 @@ test("strict production mode fails closed when shared rate limiting is unavailab
   if(previous.token===undefined)delete process.env.UPSTASH_REDIS_REST_TOKEN;else process.env.UPSTASH_REDIS_REST_TOKEN=previous.token;
  }
 });
+
+test("production rate limiting does not trust spoofable X-Forwarded-For values",async()=>{
+ const previous={node:process.env.NODE_ENV,strict:process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING,url:process.env.UPSTASH_REDIS_REST_URL,token:process.env.UPSTASH_REDIS_REST_TOKEN};
+ process.env.NODE_ENV="production";process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING="false";
+ delete process.env.UPSTASH_REDIS_REST_URL;delete process.env.UPSTASH_REDIS_REST_TOKEN;
+ try{
+  const policy={bucket:"spoofed-forwarded-test",limit:1,windowMs:60_000};
+  const first=await rateLimitResponse(new Request("https://example.test/api/scan",{headers:{"x-forwarded-for":"198.51.100.10"}}),policy);
+  const second=await rateLimitResponse(new Request("https://example.test/api/scan",{headers:{"x-forwarded-for":"203.0.113.20"}}),policy);
+  assert.equal(first,null);
+  assert.equal(second.status,429,"untrusted forwarding headers must not create separate production identities");
+ }finally{
+  if(previous.node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous.node;
+  if(previous.strict===undefined)delete process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING;else process.env.REQUIRE_DISTRIBUTED_RATE_LIMITING=previous.strict;
+  if(previous.url===undefined)delete process.env.UPSTASH_REDIS_REST_URL;else process.env.UPSTASH_REDIS_REST_URL=previous.url;
+  if(previous.token===undefined)delete process.env.UPSTASH_REDIS_REST_TOKEN;else process.env.UPSTASH_REDIS_REST_TOKEN=previous.token;
+ }
+});
