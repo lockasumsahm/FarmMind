@@ -7,6 +7,8 @@ const input={latitude:30.19,longitude:71.47,crop:"Wheat",plantingDate:"2026-11-1
 async function main(){
  const health=await fetch(base+"/api/health");assert.equal(health.status,200);const healthBody=await health.json();assert.equal(healthBody.status,"ok");assert.ok(Array.isArray(healthBody.warnings));assert.ok(["configured","degraded"].includes(healthBody.runtimeReadiness));assert.equal(healthBody.runtimeReadiness,healthBody.warnings.length?"degraded":"configured");assert.equal(typeof healthBody.capabilities.distributedRateLimiting,"boolean");assert.equal(typeof healthBody.capabilities.mandiPrices,"boolean");assert.equal(healthBody.capabilities.publicDataFeeds,"queried-on-demand");
  const mandi=await fetch(base+"/api/mandi-prices?crop=wheat&market=lahore");assert.ok([200,404,503].includes(mandi.status));if(mandi.status===503){const mandiBody=await mandi.json();assert.ok(mandiBody.setupUrl);}
+ const crossOriginScan=await fetch(base+"/api/scan",{method:"POST",headers:{"Content-Type":"application/json","Origin":"https://attacker.example"},body:JSON.stringify(input)});assert.equal(crossOriginScan.status,403);
+ const crossOriginImagery=await fetch(base+"/api/imagery?latitude=30.19&longitude=71.47",{headers:{Origin:"https://attacker.example"}});assert.equal(crossOriginImagery.status,403);
  const invalid=await post("/api/scan",{...input,latitude:91});assert.equal(invalid.status,400);
  assert.equal((await post("/api/scan",{...input,plantingDate:"invalid"})).status,400);
  assert.equal((await post("/api/scan",{...input,boundary:[{lat:30.19,lon:71.47},{lat:30.191,lon:71.47}]})).status,400);

@@ -63,7 +63,7 @@ test("production rate limiting does not trust spoofable X-Forwarded-For values",
 });
 
 test("same-origin guard blocks cross-site browser requests and allows app and non-browser requests",()=>{
- assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan",{headers:{origin:"https://farmmind.example"}})),true);
+ assert.equal(sameOriginRequest(new Request("https://internal:3000/api/scan",{headers:{origin:"https://farmmind.example","x-forwarded-host":"farmmind.example","x-forwarded-proto":"https"}})),true);
  assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan",{headers:{origin:"https://attacker.example"}})),false);
  assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan",{headers:{origin:"null"}})),false);
  assert.equal(sameOriginRequest(new Request("https://farmmind.example/api/scan")),true);

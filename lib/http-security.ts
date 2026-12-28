@@ -187,5 +187,11 @@ export function sameOriginRequest(request:Request):boolean {
   if(request.headers.get("sec-fetch-site")==="cross-site")return false;
   const origin=request.headers.get("origin");
   if(!origin)return true;
-  try{return new URL(origin).origin===new URL(request.url).origin;}catch{return false;}
+  try{
+    const requestUrl=new URL(request.url);
+    const host=request.headers.get("x-forwarded-host")?.trim()||request.headers.get("host")?.trim()||requestUrl.host;
+    const protocol=request.headers.get("x-forwarded-proto")?.trim()||requestUrl.protocol.slice(0,-1);
+    const expectedOrigin=new URL(protocol+"://"+host).origin;
+    return new URL(origin).origin===expectedOrigin;
+  }catch{return false;}
 }
