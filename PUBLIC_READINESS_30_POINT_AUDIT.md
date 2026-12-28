@@ -75,3 +75,8 @@ These must be checked with real people and the final production environment:
 - **Technical gate:** PASS only when the 30-point suite, production build, browser smoke tests, live-provider checks and cloud security checks all pass on the exact commit intended for release.
 - **Farmer usefulness gate:** NOT YET VERIFIED until the farmer pilot and agronomist review above are documented.
 - **Public release:** do not describe FarmMind as agronomic diagnosis or guaranteed irrigation/yield advice. It is a field-screening and decision-support tool; farmers should verify important decisions with field observations and local extension professionals.
+
+
+## Additional regression coverage
+
+The current automated suite also verifies that the bulletin does not label gridded or modelled data as verified field observations, satellite catalogue coordinates accept valid decimal input and reject malformed/out-of-range values, and SoilGrids raster downloads are size-bounded before GeoTIFF parsing. Incomplete SoilGrids responses bypass the long-lived framework fetch cache so the documented short retry interval can take effect.

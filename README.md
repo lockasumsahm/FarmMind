@@ -104,9 +104,14 @@ NASA MODIS ORNL, NASA POWER, FAO WaPOR and the public Earth Search catalogue use
 
 The main scan and field bulletin do not require or send requests to an AI provider. Photo preview and crop guides work without a key; optional AI-assisted photo review requires a separately configured OPENAI_API_KEY and may incur charges. Never put secrets in source code or public environment variables. No paid service is automatically enabled.
 
+## University and research handoff
+
+The [University handoff](UNIVERSITY_HANDOFF.md) summarizes the research objective, system scope, live-data validation snapshot, limitations and remaining pilot requirements. It is intended to make the project easier to review without overstating agronomic validation.
+
 ## Technical documentation
 
 - Architecture and data-flow overview: ARCHITECTURE.md
+- University/research handoff: UNIVERSITY_HANDOFF.md
 - Data dictionary and units: DATA_DICTIONARY.md
 - Production deployment checklist: DEPLOYMENT_CHECKLIST.md
 - 30-point public-readiness audit: PUBLIC_READINESS_30_POINT_AUDIT.md
