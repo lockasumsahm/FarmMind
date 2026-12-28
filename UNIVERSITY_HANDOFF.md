@@ -71,7 +71,7 @@ The technical gate is passing, but farmer usefulness has not yet been demonstrat
 2. Run a documented pilot with 5–10 farmers using their own phones and real fields.
 3. Compare outputs against field observations and local records across more than one district and crop.
 4. Test low-cost Android devices, slow mobile data and interrupted connections.
-5. Review Urdu/Punjabi localization with native speakers and farmers.
+5. The farmer guide includes a short Urdu section, but the core interface is not fully localized. Review Urdu/Punjabi localization with native speakers and farmers.
 6. Verify production email delivery before enabling public account registration and password recovery.
 7. Configure and verify distributed rate limiting for production traffic.
 8. Verify the final production domain, environment variables, privacy/terms contact details and incident-response owner.
