@@ -32,8 +32,10 @@ FarmMind is a Next.js App Router application with a client-side field workspace 
 - Server-side API keys are never exposed through NEXT_PUBLIC_* variables.
 - Request bodies are size-limited and schema-validated.
 - External requests use timeouts; imagery and market requests have user-visible retry/fallback states.
+- Costly browser-facing API routes reject cross-origin requests; non-browser clients without an Origin header remain supported.
+- The health endpoint reports runtime configuration warnings separately from API process health.
 - Satellite asset URLs are constrained to the expected HTTPS object-storage host before raster access.
-- Rate limits use Upstash when configured. In strict production mode, missing distributed rate limiting fails closed.
+- Rate limits use Upstash when configured. In strict production mode, missing distributed rate limiting fails closed. Production client identity uses Vercel's edge-provided x-real-ip header and does not trust arbitrary forwarded-IP values.
 - Local backup restore validates record keys, sizes and values and attempts rollback if browser storage writes fail.
 - Optional Supabase archives use account-scoped records and database row-level security. Anonymous table access is tested as denied.
 - Uploaded crop photographs are size/type checked, sent only after explicit submission and not persisted by FarmMind.

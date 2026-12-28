@@ -117,7 +117,7 @@ The [University handoff](UNIVERSITY_HANDOFF.md) summarizes the research objectiv
 - 30-point public-readiness audit: PUBLIC_READINESS_30_POINT_AUDIT.md
 - Farmer pilot protocol: FARMER_PILOT.md
 
-The in-app Research & methodology page explains the source register, spatial and temporal resolution, calculations, interpretation rules and limitations. Every scan includes a generated timestamp and provider-specific observation dates where available.
+The in-app Research & methodology page explains the source register, spatial and temporal resolution, calculations, interpretation rules and limitations. Costly browser-facing API routes enforce same-origin requests, and production rate limits use trusted edge IP headers. Every scan includes a generated timestamp and provider-specific observation dates where available.
 
 ## Run locally
 

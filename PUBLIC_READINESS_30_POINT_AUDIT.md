@@ -80,3 +80,6 @@ These must be checked with real people and the final production environment:
 ## Additional regression coverage
 
 The current automated suite also verifies that the bulletin does not label gridded or modelled data as verified field observations, satellite catalogue coordinates accept valid decimal input and reject malformed/out-of-range values, and SoilGrids raster downloads are size-bounded before GeoTIFF parsing. Incomplete SoilGrids responses bypass the long-lived framework fetch cache so the documented short retry interval can take effect.
+
+
+Additional security regression tests now cover account-scoped Supabase SQL policies, same-origin browser requests for costly API routes, and production rate-limit identity handling that ignores untrusted X-Forwarded-For values when the trusted edge IP header is absent. The health endpoint also distinguishes API availability from incomplete runtime configuration and lists missing optional integrations.

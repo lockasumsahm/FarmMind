@@ -4,8 +4,8 @@
 **Repository:** https://github.com/lockasumsahm/FarmMind  
 **Repository homepage configured:** https://farm-mind-two.vercel.app  
 **Technical verification snapshot:** 28 December 2026  
-**Verified commit:** 08eb6957e0cb6f242b37eb2ca0506a4f16219076  
-**GitHub Actions:** https://github.com/lockasumsahm/FarmMind/actions/runs/52271854233
+**Verified commit:** ef2d0069d8f888e4404fb8e6550e283e679716fc  
+**GitHub Actions:** https://github.com/lockasumsahm/FarmMind/actions/runs/52274220457
 
 ## 1. Project summary
 
@@ -37,7 +37,7 @@ The in-app Research & methodology page and the technical data dictionary documen
 
 The verified GitHub Actions run for commit 08eb6957e0cb6f242b37eb2ca0506a4f16219076 completed successfully:
 
-- 66 automated tests passed; zero failed.
+- 73 automated tests passed; zero failed.
 - Full dependency audit reported zero vulnerabilities at the time of the run.
 - TypeScript verification and the production Next.js build passed.
 - Live scans were completed for test coordinates in Multan and Lahore.
@@ -45,7 +45,7 @@ The verified GitHub Actions run for commit 08eb6957e0cb6f242b37eb2ca0506a4f16219
 - Live geocoding returned six results.
 - The satellite catalogue returned twelve scene records for its test query.
 - Browser workflows passed for navigation, GPS permission handling, field boundaries, local fieldbook, scan/report recovery, crop stages, journal, water inputs, print, crop search and photo-review fallback.
-- Supabase anonymous table access was rejected; local backup export and restore passed.
+- Supabase anonymous table access was rejected; local backup export and restore passed. Cloud SQL row-level security policies are also covered by automated source tests.
 
 These are timestamped integration-test results, not a claim that every provider is always available or that the outputs are agronomically accurate. The two automated scan locations are not a statistically representative evaluation of Pakistan's farming regions.
 
@@ -65,7 +65,7 @@ These are timestamped integration-test results, not a claim that every provider 
 
 ## 6. Remaining work before a public farmer launch
 
-The technical gate is passing, but farmer usefulness has not yet been demonstrated. Before describing the product as ready for broad public use:
+The technical gate is passing on the verified commit, but farmer usefulness has not yet been demonstrated. Before describing the product as ready for broad public use:
 
 1. Have a qualified local agronomist review crop profiles, stage windows, scouting notes and water-planner language.
 2. Run a documented pilot with 5–10 farmers using their own phones and real fields.
