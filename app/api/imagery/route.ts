@@ -12,7 +12,7 @@ const coordinate = (min:number,max:number) => z.string().trim()
   .refine(value=>Number.isFinite(value)&&value>=min&&value<=max, "Coordinate is outside the supported range");
 
 const inputSchema = z.object({
-  latitude: coordinate(-60,60),
+  latitude: coordinate(-90,90),
   longitude: coordinate(-180,180)
 });
 

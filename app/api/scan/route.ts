@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const inputSchema = z.object({
-  latitude: z.number().finite().min(-60).max(60),
+  latitude: z.number().finite().min(-90).max(90),
   longitude: z.number().finite().min(-180).max(180),
   crop: z.string().trim().min(1).max(40),
   plantingDate: z.string().date().optional().nullable(),
@@ -17,7 +17,7 @@ const inputSchema = z.object({
   variety: z.string().trim().max(80).optional().nullable(),
   soilTexture: z.string().trim().max(40).optional().nullable(),
   irrigationMethod: z.string().trim().max(60).optional().nullable(),
-  boundary: z.array(z.object({lat:z.number().finite().min(-60).max(60),lon:z.number().finite().min(-180).max(180)})).min(3).max(100).optional().nullable()
+  boundary: z.array(z.object({lat:z.number().finite().min(-90).max(90),lon:z.number().finite().min(-180).max(180)})).min(3).max(100).optional().nullable()
 });
 
 export async function POST(request: Request) {

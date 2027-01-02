@@ -41,7 +41,7 @@ const cloudConfig=read("lib/cloud-config.ts");
 const cloudSql=read("database/farmmind-cloud.sql");
 
 test("01 · scan coordinates enforce the supported latitude range",()=>{
-  assert.match(scanRoute,/latitude:\s*z\.number\(\)\.finite\(\)\.min\(-60\)\.max\(60\)/);
+  assert.match(scanRoute,/latitude:\s*z\.number\(\)\.finite\(\)\.min\(-90\)\.max\(90\)/);
 });
 test("02 · scan coordinates enforce longitude bounds",()=>{
   assert.match(scanRoute,/longitude:\s*z\.number\(\)\.finite\(\)\.min\(-180\)\.max\(180\)/);

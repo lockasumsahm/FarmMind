@@ -1,4 +1,5 @@
-import { getSentinelNdvi } from "@/lib/sentinel-ndvi";
+import { planWalk, type WalkStop } from "@/lib/walk";
+import { getSentinelNdvi, getFieldSamplePoints, type Pixel } from "@/lib/sentinel-ndvi";
 import { getWaporRsm } from "@/lib/wapor";
 import { getSoilCoverage } from "@/lib/soil-coverage";
 import { qualityScreenModisNdvi, type ModisSubsetRow } from "@/lib/modis-quality";
@@ -29,6 +30,7 @@ export type FarmScan = {
     irrigationMethod: string | null;
     boundary: Array<{lat:number;lon:number}> | null;
   };
+  walk?: WalkStop[];
   vegetation: {
     latest: number | null;
     previous: number | null;
@@ -93,6 +95,7 @@ type Input = {
 };
 
 type NdviResult = {
+  pixels?: Pixel[];
   series: Array<{ date: string; ndvi: number }>;
   status: SourceStatus;
 };
@@ -239,6 +242,7 @@ async function getNdvi(latitude:number,longitude:number,boundary?:Array<{lat:num
   const sentinel=await getSentinelNdvi(latitude,longitude,boundary);
   if(sentinel.series.length){
     return {
+      pixels:sentinel.pixels,
       series:sentinel.series,
       status:sourceStatus("ndvi","Sentinel-2 L2A NDVI (10 m)",sentinel.status,sentinel.detail,sentinel.latestDate,"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a")
     };
@@ -719,6 +723,9 @@ export async function runFarmScan(input: Input): Promise<FarmScan> {
   };
 
   return {
+    walk: input.boundary?.length ? planWalk(
+      getFieldSamplePoints(input.latitude,input.longitude,input.boundary), ndvi.pixels ?? [], latest?.date ?? null
+    ) : [],
     aiStatus: "not-configured",
     input: {
       latitude: input.latitude,

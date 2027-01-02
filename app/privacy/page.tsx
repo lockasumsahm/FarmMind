@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <main className="legal-page">
-      <div className="legal-topline"><a href="/">← Back to FarmMind</a><span>Privacy information · Updated 27 December 2026</span></div>
+      <div className="legal-topline"><a href="/">← Back to FarmMind</a><span>Privacy information · Updated 2 January 2027</span></div>
       <article className="legal-card">
         <span className="legal-kicker">FARMMIND / PRIVACY</span>
         <h1>Your field data<br />should stay clear.</h1>
@@ -23,7 +23,8 @@ export default function PrivacyPage() {
         <h2>4. Optional cloud archive</h2>
         <p>If cloud accounts are enabled and you sign in, records are sent to the configured Supabase project only when you explicitly choose to save a workspace backup or scan. This is manual backup, not continuous synchronization. The database uses row-level security so an authenticated user can access only records belonging to that account. You can export or delete archived records from the workspace. Signing out does not erase local browser records.</p>
         <p>Account registration and password recovery are enabled only after the production email sender and authentication settings have been verified. Account and email processing is handled by Supabase under its own terms.</p>
-        <h2>5. Optional crop-photo review</h2>
+        <h2>5. Field walk and optional crop-photo review</h2>
+        <p>Field walk photos are compressed in your browser. The current walk and notes use tab session storage and are excluded from cloud backups. Clear walk removes them from the tab. Downloaded photo sheets include coordinates and remain on your device until you delete them. The distance check uses your phone location locally. Adding a GPS corner includes that location in your next boundary scan.</p>
         <p>A selected photograph is previewed in your browser. If you explicitly submit it for AI-assisted review and the feature is configured, the image is sent to the configured OpenAI API for visual observations. FarmMind does not save the uploaded image in its own database. The AI provider's processing and retention are governed by the provider's current terms and settings, not by FarmMind. Avoid uploading faces, identity documents, private information or photographs you do not have permission to share.</p>
         <p>Photo review is not a confirmed diagnosis and must not be treated as a pesticide, fertilizer or treatment prescription.</p>
         <h2>6. Network and service information</h2>

@@ -1,10 +1,11 @@
 import {z} from "zod";
 import type {FarmScan} from "./farmmind";
 const n=z.number().finite(),v=n.nullable(),t=z.string().max(10000),d=z.string().date(),dt=z.string().max(50).nullable();
-const point=z.object({lat:n.min(-60).max(60),lon:n.min(-180).max(180)});
-const input=z.object({latitude:n.min(-60).max(60),longitude:n.min(-180).max(180),crop:z.string().min(1).max(40),plantingDate:d.nullable(),areaAcres:n.positive().max(100000).nullable(),variety:z.string().max(80).nullable(),soilTexture:z.string().max(40).nullable(),irrigationMethod:z.string().max(60).nullable(),boundary:z.array(point).min(3).max(100).nullable()});
+const point=z.object({lat:n.min(-90).max(90),lon:n.min(-180).max(180)});
+const input=z.object({latitude:n.min(-90).max(90),longitude:n.min(-180).max(180),crop:z.string().min(1).max(40),plantingDate:d.nullable(),areaAcres:n.positive().max(100000).nullable(),variety:z.string().max(80).nullable(),soilTexture:z.string().max(40).nullable(),irrigationMethod:z.string().max(60).nullable(),boundary:z.array(point).min(3).max(100).nullable()});
 const soil=z.object({value:v,unit:t}).nullable();
 export const scanSchema=z.object({
+ walk:z.array(point.extend({ndvi:n.min(-1).max(1).nullable(),date:d.nullable()})).max(3).optional(),
  aiStatus:z.enum(["not-configured","unavailable","used"]),input,
  vegetation:z.object({latest:v,previous:v,trend:z.enum(["rising","steady","falling","unknown"]),latestDate:dt,series:z.array(z.object({date:d,ndvi:n.min(-1).max(1)})).max(200)}),
  weather:z.object({temperatureNowC:v,temperatureMaxNext7dC:v,rainPast24hMm:v,rainNext24hMm:v,rainNext7dMm:v,referenceEt0Next7dMm:v,vpdKpa:v,windKmh:v,soilSurface:v,soilRoot:v,heatwaveDaysNext7d:v,forecast:z.array(z.object({date:d,maxC:v,rainMm:v,et0Mm:v})).max(7),observedAt:dt}),

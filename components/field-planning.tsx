@@ -5,12 +5,12 @@ import {measureBoundary, waterScenario, type Point} from "@/lib/field-planning";
 const SIZE=512;
 const worldSize=(z:number)=>256*2**z;
 function project(p:Point,z:number){
-  const n=worldSize(z), s=Math.sin(p.lat*Math.PI/180);
+  const n=worldSize(z), s=Math.sin(Math.max(-85.0511,Math.min(85.0511,p.lat))*Math.PI/180);
   return {x:(p.lon+180)/360*n,y:(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n};
 }
 function unproject(x:number,y:number,z:number):Point {
   const n=worldSize(z);
-  return {lon:((x/n*360)%360+540)%360-180,lat:Math.max(-60,Math.min(60,Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI))};
+  return {lon:((x/n*360)%360+540)%360-180,lat:Math.max(-85.0511,Math.min(85.0511,Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI))};
 }
 function downloadJson(points:Point[]){
   const ring=[...points,points[0]].map(p=>[p.lon,p.lat]);
@@ -37,13 +37,21 @@ export function BoundaryPlanner({latitude,longitude,points,onApply,onChange}:{la
     }
   }
   function replacePoints(next:Point[]){onChange(next);}
-  function add(p:Point){if(points.length>=100){setNotice("Maximum 100 vertices.");return;} if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>60||Math.abs(p.lon)>180){setNotice("Enter valid coordinates within the supported scan range.");return;}replacePoints([...points,p]);setNotice("");}
+  function add(p:Point){if(points.length>=100){setNotice("Maximum 100 vertices.");return;} if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180){setNotice("Enter valid coordinates within the supported scan range.");return;}replacePoints([...points,p]);setNotice("");}
   function pan(dx:number,dy:number){setCenter(unproject(projected.x+dx,projected.y+dy,zoom));}
   function save(){try{localStorage.setItem("farmmind.boundary:"+latitude.toFixed(6)+","+longitude.toFixed(6),JSON.stringify(points));setNotice("Boundary saved on this browser.");}catch{setNotice("Browser storage is unavailable.");}}
   function load(){try{const raw=localStorage.getItem("farmmind.boundary:"+latitude.toFixed(6)+","+longitude.toFixed(6));const p=raw?JSON.parse(raw):null;if(!Array.isArray(p)||!measureBoundary(p)){setNotice("No valid saved boundary for this location.");return;}replacePoints(p);setNotice("Saved boundary loaded.");}catch{setNotice("Could not load saved boundary.");}}
   const fmt=(n:number)=>n.toLocaleString("en",{maximumFractionDigits:2});
   return <section className="fm-planner" id="field-boundary">
-    <div className="fm-planner-head"><div><div className="eyebrow">FIELD GEOMETRY / 01</div><h3>Map your field.</h3><p>Mark corners in order around your field or enter surveyed coordinates. The area is an estimate, not a legal boundary.</p></div><button type="button" className="fm-small" onClick={()=>setShowMap(!showMap)}>{showMap?"Hide map":"Open interactive map"}</button></div>
+    <div className="fm-planner-head"><div><div className="eyebrow">FIELD GEOMETRY / 01</div><h3>Map your field.</h3><p>Mark corners in order around your field or enter surveyed coordinates. The area is an estimate, not a legal boundary.</p></div><button type="button" className="fm-small" disabled={Math.abs(latitude)>85} onClick={()=>setShowMap(!showMap)}>{showMap?"Hide map":"Open interactive map"}</button></div>
+    <div className="fm-map-controls"><button type="button" onClick={()=>{
+      if(!navigator.geolocation){setNotice("GPS unavailable. Enter a corner manually.");return;}
+      setNotice("Locating this corner…");
+      navigator.geolocation.getCurrentPosition(({coords})=>{
+        setLatText(coords.latitude.toFixed(6));setLonText(coords.longitude.toFixed(6));
+        setNotice("GPS accuracy about "+Math.round(coords.accuracy)+" m. Check the coordinates and tap Add corner.");
+      },()=>setNotice("GPS unavailable. Tap the map or enter a corner manually."),{enableHighAccuracy:true,timeout:15000});
+    }}>Use GPS for this corner</button><a className="walk-jump" href="#crop-select">Back to scan ↑</a></div>
     {showMap&&<><div className="fm-map-controls" aria-label="Map controls">
       <button type="button" onClick={()=>setZoom(z=>Math.min(19,z+1))} disabled={zoom===19}>Zoom +</button><button type="button" onClick={()=>setZoom(z=>Math.max(12,z-1))} disabled={zoom===12}>Zoom −</button>
       <button type="button" onClick={()=>pan(-160,0)}>West</button><button type="button" onClick={()=>pan(0,-160)}>North</button><button type="button" onClick={()=>pan(0,160)}>South</button><button type="button" onClick={()=>pan(160,0)}>East</button><button type="button" onClick={()=>{setCenter({lat:latitude,lon:longitude});setZoom(16);}}>Recenter</button>

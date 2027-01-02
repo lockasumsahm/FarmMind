@@ -2,7 +2,7 @@ export type Point = { lat: number; lon: number };
 const R = 6371008.8;
 const rad = (v: number) => v * Math.PI / 180;
 export function measureBoundary(points: Point[]) {
-  if (points.length < 3 || points.length > 100 || points.some(p => !Number.isFinite(p.lat) || !Number.isFinite(p.lon) || Math.abs(p.lat)>60 || Math.abs(p.lon)>180)) return null;
+  if (points.length < 3 || points.length > 100 || points.some(p => !Number.isFinite(p.lat) || !Number.isFinite(p.lon) || Math.abs(p.lat)>90 || Math.abs(p.lon)>180)) return null;
   const origin=points[0];
   const xy=points.map(p=>({x: R*rad(p.lon-origin.lon)*Math.cos(rad(origin.lat)), y:R*rad(p.lat-origin.lat)}));
   if(xy.some(p=>Math.hypot(p.x,p.y)>20000)) return null;

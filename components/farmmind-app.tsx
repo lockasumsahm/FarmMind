@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldWalk } from "./field-walk";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -272,6 +273,13 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     setSessionReady(true);
   },[]);
   useEffect(()=>{if(!sessionReady)return;try{if(visibleScan)sessionStorage.setItem(SESSION_KEY,JSON.stringify({version:1,place:selectedPlace,scan:visibleScan}));else sessionStorage.removeItem(SESSION_KEY);}catch{setSessionNotice("This report cannot be retained after a refresh on this browser.");}},[sessionReady,visibleScan,selectedPlace]);
+  useEffect(()=>{
+    if(!sessionReady)return;
+    try{
+      const raw=sessionStorage.getItem("farmmind.walk.v1");
+      if(raw&&(!visibleScan||JSON.parse(raw).id!==visibleScan.generatedAt))sessionStorage.removeItem("farmmind.walk.v1");
+    }catch{/* The walk UI handles storage errors. */}
+  },[sessionReady,visibleScan]);
   function clearActiveField(){invalidateSearch();invalidateGps();setScan(null);setLatitude("");setLongitude("");setCrop("");setBoundary([]);setSelectedPlace("");setPlaceQuery("");setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setRestored(false);setError("");try{sessionStorage.removeItem(SESSION_KEY);}catch{}router.push("/scan");}
 
   const latitudeNumber = latitude.trim() === "" ? null : Number(latitude);
@@ -280,8 +288,8 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     && longitudeNumber !== null
     && Number.isFinite(latitudeNumber)
     && Number.isFinite(longitudeNumber)
-    && latitudeNumber >= -60
-    && latitudeNumber <= 60
+    && latitudeNumber >= -90
+    && latitudeNumber <= 90
     && longitudeNumber >= -180
     && longitudeNumber <= 180;
   const boundaryValid=boundary.length===0||Boolean(measureBoundary(boundary));
@@ -290,8 +298,9 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
 
   const mapSrc = useMemo(() => {
     if (!coordinatesValid || latitudeNumber === null || longitudeNumber === null) return null;
-    const west = longitudeNumber - 0.035;
-    const east = longitudeNumber + 0.035;
+    if (Math.abs(latitudeNumber)>85) return null;
+    const west = Math.max(-180,longitudeNumber - 0.035);
+    const east = Math.min(180,longitudeNumber + 0.035);
     const south = latitudeNumber - 0.025;
     const north = latitudeNumber + 0.025;
     const bbox = [west, south, east, north].join(",");
@@ -313,8 +322,8 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
         if(request!==gpsGeneration.current)return;
         const nextLatitude = position.coords.latitude;
         const nextLongitude = position.coords.longitude;
-        if (nextLatitude < -60 || nextLatitude > 60) {
-          setGpsError("This version supports field scans between 60° south and 60° north. You can still enter coordinates manually.");
+        if (nextLatitude < -90 || nextLatitude > 90) {
+          setGpsError("The device returned an invalid location. You can still enter coordinates manually.");
           setGpsLoading(false);
           return;
         }
@@ -443,7 +452,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
           <div className="hero-copy">
             <div className="eyebrow hero-eyebrow"><span>01</span> FIELD NOTES · EARTH OBSERVATION</div>
             <h1>Read the field.<br /><em>Know what changed.</em></h1>
-            <p className="hero-intro">A field scan built from satellite vegetation, forecast weather, modelled soil moisture and public soil data. Every value is traceable. Missing data stays missing.</p>
+            <p className="hero-intro">Find your field by GPS or place name anywhere in the world. Compare satellite readings with photos from three stops on your farm. Coverage varies by location and cloud cover.</p>
             <div className="hero-actions">
               <Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16} /></Link>
               <span className="hero-note"><ShieldCheck size={15} /> No synthetic readings</span>
@@ -520,14 +529,14 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               <div className="coordinate-grid">
                 <label>
                   <span className="field-label">LATITUDE</span>
-                  <input type="number" step="any" min="-60" max="60" value={latitude} onChange={(event) => { invalidateGps();invalidateSearch();setLatitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="30.19" required />
+                  <input type="number" step="any" min="-90" max="90" value={latitude} onChange={(event) => { invalidateGps();invalidateSearch();setLatitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="30.19" required />
                 </label>
                 <label>
                   <span className="field-label">LONGITUDE</span>
                   <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => { invalidateGps();invalidateSearch();setLongitude(event.target.value); setSelectedPlace(""); clearFieldDetails(); }} placeholder="71.47" required />
                 </label>
               </div>
-              {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −60° to 60°.</p> : null}
+              {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −90° to 90°.</p> : null}
 
               <div className="field-divider" />
               <div className="panel-heading crop-heading">
@@ -588,7 +597,8 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   </label>
                 </div>
               ) : null}
-              {!coordinatesValid?<p className="scan-help" role="status">Step 1: use your location, search for a place, or enter both coordinates.</p>:!crop?<p className="scan-help" role="status">Step 2: choose the crop growing in this field.</p>:!boundaryValid?<p className="scan-help" role="status">Finish or clear the optional boundary before scanning.</p>:<p className="scan-help" role="status">Ready to check your field. No account needed.</p>}
+              {!coordinatesValid?<p className="scan-help" role="status">Step 1: use your location, search for a place, or enter both coordinates.</p>:!crop?<p className="scan-help" role="status">Step 2: choose the crop growing in this field.</p>:!boundaryValid?<p className="scan-help" role="status">Finish or clear the optional boundary before scanning.</p>:<p className="scan-help" role="status">Ready to scan. No account needed.</p>}
+              {coordinatesValid && <a className="walk-jump" href="#field-boundary">{boundary.length ? "Review field boundary" : "Large farm? Mark corners for a guided photo walk"} ↓</a>}
               <button className="scan-button" type="submit" disabled={!canScan}>
                 {scanning ? <><LoaderCircle className="spin" size={18} /> Collecting public data…</> : <>Run deep scan <ArrowRight size={18} /></>}
               </button>
@@ -608,7 +618,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   <div className="map-crosshair"><span /><i /></div>
                   <MapPin size={25} />
                   <strong>Your field, precisely placed.</strong>
-                  <span>Search for a place or enter latitude and longitude to load its map.</span>
+                  <span>{latitudeNumber!==null&&Math.abs(latitudeNumber)>85?"Street map unavailable near the poles. Enter coordinates to scan.":"Search for a place or enter latitude and longitude to load its map."}</span>
                 </div>
               )}
               <div className="map-footer">
@@ -659,6 +669,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               </div>
             </div>
 
+            <FieldWalk key={scan.generatedAt} scan={scan}/>
             <div className="farmer-summary" aria-label="What to check first"><span className="eyebrow">YOUR NEXT STEPS / پہلے کیا دیکھیں</span><h3>What should I check today?</h3><p>These suggestions are for field inspection, not treatment instructions.</p><ol>{scan.bulletin.actionsToday.map((item,index)=><li key={index}><span>{index+1}</span><p>{item}</p></li>)}</ol><div className="farmer-summary-foot"><strong>{scan.dataCoverage.availableSources===0?"No usable data was returned.":scan.dataCoverage.availableSources<scan.dataCoverage.totalSources?"Some sources are missing.":"All five sources returned at least partial data."}</strong><p>Missing data does not mean the crop is healthy or unhealthy.</p><p lang="ur" dir="rtl">اہم فیصلہ کرنے سے پہلے خود کھیت کا معائنہ کریں۔</p></div></div>
             <SaveFieldHistory key={scan.generatedAt} scan={scan} place={selectedPlace}/><div className="report-crosslinks"><Link href="/crop-plan">Crop plan & journal <ArrowRight size={15}/></Link><Link href="/water">Water planner <ArrowRight size={15}/></Link><Link href="/satellite">Satellite archive <ArrowRight size={15}/></Link><Link href="/workspace">Save report to workspace <ArrowRight size={15}/></Link></div>
             <div className="score-section">

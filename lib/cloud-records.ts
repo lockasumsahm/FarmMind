@@ -15,8 +15,8 @@ function object(v:unknown):v is Record<string,unknown>{return !!v&&typeof v==="o
 function validRecord(key:string,value:unknown):boolean {
   if(key===HISTORY_KEY)return validateHistory(value)!==null;
   if(!Array.isArray(value))return false;
-  if(key===FIELDS)return value.length<=12&&value.every(v=>object(v)&&str(v.id,100)&&str(v.name,300)&&str(v.crop,100)&&num(v.latitude,-60,60)&&num(v.longitude,-180,180)&&date(v.savedAt)&&["variety","soilTexture","irrigationMethod","plantingDate"].every(k=>v[k]===undefined||str(v[k],160))&&(v.areaAcres===undefined||v.areaAcres===null||num(v.areaAcres,0,1000000)));
-  if(key.startsWith(BOUNDARY))return value.length<=100&&value.every(v=>object(v)&&num(v.lat,-60,60)&&num(v.lon,-180,180));
+  if(key===FIELDS)return value.length<=12&&value.every(v=>object(v)&&str(v.id,100)&&str(v.name,300)&&str(v.crop,100)&&num(v.latitude,-90,90)&&num(v.longitude,-180,180)&&date(v.savedAt)&&["variety","soilTexture","irrigationMethod","plantingDate"].every(k=>v[k]===undefined||str(v[k],160))&&(v.areaAcres===undefined||v.areaAcres===null||num(v.areaAcres,0,1000000)));
+  if(key.startsWith(BOUNDARY))return value.length<=100&&value.every(v=>object(v)&&num(v.lat,-90,90)&&num(v.lon,-180,180));
   if(key.endsWith(":tasks"))return value.length<=500&&value.every(v=>str(v,1000));
   return value.length<=50&&value.every(v=>object(v)&&str(v.id,100)&&str(v.category,100)&&str(v.note,10000)&&date(v.createdAt));
 }
@@ -82,8 +82,8 @@ export function validateHistory(value:unknown):HistoryEntry[]|null {
   if(!Array.isArray(value)||value.length>HISTORY_LIMIT)return null;
   const ids=new Set<string>();
   for(const e of value){
-    if(!object(e)||!str(e.id,100)||!e.id||ids.has(e.id)||!str(e.place,300)||!date(e.generatedAt)||!num(e.latitude,-60,60)||!num(e.longitude,-180,180)||!str(e.crop,40)||!e.crop.trim()||!nullableDate(e.plantingDate)||!nullableText(e.variety,80))return null;
-    if(e.boundary!==null&&(!Array.isArray(e.boundary)||e.boundary.length<3||e.boundary.length>100||!e.boundary.every(p=>object(p)&&num(p.lat,-60,60)&&num(p.lon,-180,180))))return null;
+    if(!object(e)||!str(e.id,100)||!e.id||ids.has(e.id)||!str(e.place,300)||!date(e.generatedAt)||!num(e.latitude,-90,90)||!num(e.longitude,-180,180)||!str(e.crop,40)||!e.crop.trim()||!nullableDate(e.plantingDate)||!nullableText(e.variety,80))return null;
+    if(e.boundary!==null&&(!Array.isArray(e.boundary)||e.boundary.length<3||e.boundary.length>100||!e.boundary.every(p=>object(p)&&num(p.lat,-90,90)&&num(p.lon,-180,180))))return null;
     if(!nullableNum(e.ndvi,-1,1)||!nullableDate(e.ndviDate)||!nullableText(e.ndviSource,200)||!nullableNum(e.moisture,0,1)||!nullableDate(e.moistureDate)||!num(e.availableSources,0,5)||!Number.isInteger(e.availableSources))return null;
     if(e.ndvi!==null&&(!e.ndviDate||!e.ndviSource)||e.moisture!==null&&!e.moistureDate)return null;
     ids.add(e.id);

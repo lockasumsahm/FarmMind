@@ -100,6 +100,25 @@ async function main(){
  await page.route("**/api/scan",async route=>{const body=route.request().postDataJSON();await route.fulfill({json:{...scan,input:{...scan.input,...body}}});});
  await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor({timeout:15000});assert.equal(new URL(page.url()).pathname,"/report");assert.equal(await page.locator("#crop-select").count(),0);
  await page.getByRole("heading",{name:"What should I check today?"}).waitFor();
+ const walk=page.locator(".field-walk");
+ await walk.waitFor();
+ assert.equal(await walk.locator(".walk-tabs button").count(),3);
+ // Use the page screenshot only to exercise browser image processing.
+ const sampleFile=await page.screenshot();
+ for(let i=0;i<3;i++){
+   await walk.locator('input[type="file"]').last().setInputFiles({name:"test.png",mimeType:"image/png",buffer:sampleFile});
+   await walk.locator("img").waitFor();
+   await walk.locator("select").selectOption({index:i+1});
+   if(i<2)await walk.getByText(/Next stop/).click();
+ }
+ await page.reload({waitUntil:"domcontentloaded"});
+ await walk.getByText("3 / 3 photos").waitFor();
+ const sheet=page.waitForEvent("download");
+ await walk.getByText("Save photo sheet").click();
+ assert.ok((await sheet).suggestedFilename().endsWith(".jpg"));
+ page.once("dialog",dialog=>dialog.accept());
+ await walk.getByText("Clear walk").click();
+ await walk.getByText("0 / 3 photos").waitFor();
  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#scan-report").waitFor({timeout:15000});assert.match(await page.locator(".report-age").innerText(),/Restored from this browser tab/);
  await page.getByRole("button",{name:"Save observation",exact:true}).click();await page.getByText("Observation saved on this device.",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Save observation",exact:true}).click();await page.getByText("This observation is already saved.",{exact:true}).waitFor();

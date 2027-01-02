@@ -1,6 +1,8 @@
 import { fromUrl } from "geotiff";
 
+export type Pixel = FieldPoint & {ndvi:number};
 export type SentinelNdviResult = {
+  pixels?: Pixel[];
   series: Array<{date:string;ndvi:number}>;
   latestDate: string | null;
   status: "available" | "partial" | "unavailable";
@@ -129,7 +131,13 @@ export function getFieldSamplePoints(
   }
   if(!candidates.length){
     const average={lat:boundary.reduce((sum,p)=>sum+p.lat,0)/boundary.length,lon:boundary.reduce((sum,p)=>sum+p.lon,0)/boundary.length};
-    return [pointInPolygon(average,boundary)?average:boundary[0]];
+    if(pointInPolygon(average,boundary))return [average];
+    // A thin concave field may miss the grid. Never claim a vertex is an interior point.
+    for(let i=1;i<40;i++)for(let j=1;j<40;j++){
+      const p={lat:minLat+(maxLat-minLat)*i/40,lon:minLon+(maxLon-minLon)*j/40};
+      if(pointInPolygon(p,boundary))return [p];
+    }
+    return [];
   }
   if(candidates.length<=5)return candidates;
   return [0,2,4,6,8].map(index=>candidates[Math.min(candidates.length-1,Math.round(index*(candidates.length-1)/8))]);
@@ -172,7 +180,7 @@ async function readPixels(
 async function sampleScene(
   feature:StacFeature,
   samplePoints:FieldPoint[]
-):Promise<{date:string;ndvi:number;samples:number}|null> {
+):Promise<{date:string;ndvi:number;samples:number;pixels:Pixel[]}|null> {
   const properties=feature.properties??{};
   const date=properties.datetime;
   const epsg=properties["proj:epsg"];
@@ -197,6 +205,7 @@ async function sampleScene(
       readPixels(sclUrl,coordinates,1,0,sclBand?.nodata??0)
     ]);
     const valid:number[]=[];
+    const pixels:Pixel[]=[];
     for(let index=0;index<coordinates.length;index++){
       // Sen2Cor classes 4 (vegetation) and 5 (not vegetated) are clear land.
       // Water, shadows, cloud classes, snow/ice and no-data are excluded.
@@ -204,18 +213,19 @@ async function sampleScene(
       const redValue=redValues[index],nirValue=nirValues[index];
       if(redValue===null||nirValue===null)continue;
       const ndvi=calculateNdvi(redValue,nirValue);
-      if(ndvi!==null)valid.push(ndvi);
+      if(ndvi!==null){valid.push(ndvi);pixels.push({...samplePoints[index],ndvi:Number(ndvi.toFixed(4))});}
     }
     if(!valid.length)return null;
     valid.sort((a,b)=>a-b);
     const middle=Math.floor(valid.length/2);
     const median=valid.length%2?valid[middle]:(valid[middle-1]+valid[middle])/2;
-    return {date:date.slice(0,10),ndvi:Number(median.toFixed(4)),samples:valid.length};
+    return {date:date.slice(0,10),ndvi:Number(median.toFixed(4)),samples:valid.length,pixels};
   } catch { return null; }
 }
 
 async function load(latitude:number,longitude:number,boundary?:FieldPoint[]|null):Promise<SentinelNdviResult> {
   const samplePoints=getFieldSamplePoints(latitude,longitude,boundary);
+  if(!samplePoints.length)return unavailable("No interior sampling point could be located in this boundary.");
   try {
     const now=new Date();
     const start=new Date(now.getTime()-120*DAY);
@@ -247,19 +257,20 @@ async function load(latitude:number,longitude:number,boundary?:FieldPoint[]|null
     if(!features.length)return unavailable("No recent Sentinel-2 L2A scenes with red, near-infrared and scene-classification COGs were returned.");
 
     const sampled=await Promise.all(features.map(feature=>sampleScene(feature,samplePoints)));
-    const byDate=new Map<string,{ndvi:number;samples:number}>();
+    const byDate=new Map<string,{ndvi:number;samples:number;pixels:Pixel[]}>();
     for(const item of sampled){
       if(!item)continue;
       const existing=byDate.get(item.date);
-      if(existing===undefined)byDate.set(item.date,{ndvi:item.ndvi,samples:item.samples});
+      if(!existing || item.samples>existing.samples)byDate.set(item.date,item);
     }
     const series=[...byDate.entries()].map(([date,value])=>({date,ndvi:value.ndvi,samples:value.samples})).sort((a,b)=>a.date.localeCompare(b.date));
-    if(!series.length)return unavailable("Recent Sentinel-2 scenes were found, but the selected pixel was cloud, shadow, water, snow or no-data in every sampled scene.");
+    if(!series.length)return unavailable("No usable clear-land sample was obtained. Cloud, snow, water, missing coverage or a failed raster request can cause this.");
     const latestDate=series[series.length-1].date;
     const ageDays=(Date.now()-Date.parse(latestDate+"T00:00:00Z"))/DAY;
     const status:SentinelNdviResult["status"]=series.length>=2&&ageDays<=30?"available":"partial";
     return {
       series,
+      pixels:byDate.get(latestDate)?.pixels,
       latestDate,
       status,
       detail:series.length+" Sentinel-2 L2A NDVI observations sampled from 10 m red and near-infrared COGs. Each acquisition uses the median of up to "+samplePoints.length+" "+(boundary&&boundary.length>=3?"points inside the supplied field boundary":"selected coordinate sample")+"; the 20 m Sen2Cor scene-classification layer retains only clear vegetation/bare-soil pixels. Cloud, shadow, water, snow and no-data pixels are excluded. Latest observation is "+Math.floor(ageDays)+" days old."
@@ -270,8 +281,8 @@ async function load(latitude:number,longitude:number,boundary?:FieldPoint[]|null
 }
 
 export async function getSentinelNdvi(latitude:number,longitude:number,boundary?:FieldPoint[]|null):Promise<SentinelNdviResult> {
-  const boundaryKey=boundary?.map(point=>point.lat.toFixed(5)+","+point.lon.toFixed(5)).join(";")??"point";
-  const key=latitude.toFixed(5)+","+longitude.toFixed(5)+":"+boundaryKey;
+  const boundaryKey=JSON.stringify(boundary??null);
+  const key=latitude+","+longitude+":"+boundaryKey;
   const cached=cache.get(key);
   if(cached&&cached.expiresAt>Date.now())return cached.value;
   const running=pending.get(key);

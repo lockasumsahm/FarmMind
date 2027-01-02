@@ -227,3 +227,11 @@ The `/history` page stores up to 40 manually saved compact observations per brow
 ## Reliability hardening
 
 Fieldbook saves read and validate persisted records, update matching named fields, and refuse to silently evict a thirteenth field. Stale GPS/search responses are ignored. Changing crop clears previous planting date and variety. A failed same-field refresh preserves the previous dated report. Crop-photo review resets on crop changes and offers guided inspection when automatic review fails. Incomplete SoilGrids results are cached for ten minutes rather than thirty days. CI blocks the release on high or critical dependency advisories, including development dependencies. Zod is pinned to the patched 4.6.7 version identified in the npm audit. Live-data smoke checks now require actual usable weather and vegetation evidence in representative districts, not merely a successful HTTP response. Market and satellite catalogue requests time out and provide retry controls.
+
+## Worldwide field walks
+
+GPS, place search and decimal coordinates accept the full WGS84 latitude range. Coverage depends on the provider. The street map is limited to ±85° and the Sentinel-2 UTM sampler to 80°S–84°N. A drawn field must fit the existing 20 km distance check from the first vertex. Use separate scans for distant parcels. The mandi integration remains specific to Pakistan.
+
+On a phone, choose the field centre and crop on /scan. Add corners in perimeter order by map, GPS or decimal coordinates. Scan and open Field walk on /report. The server considers up to five in-field Sentinel-2 sample positions. It compares clear land pixels from the same latest acquisition up to 30 days old. The first two targets show lower and higher sampled greenness if distinct and at least 20 m apart. Remaining targets maximize distance from earlier targets within the sample set. They never inherit the field median or the coarse MODIS fallback. Without a boundary the farmer selects three locations manually.
+
+The walk compares farmer-entered observations. Photos stay in browser tab session storage, separate from cloud records and AI review. A downloadable JPEG includes the photos, notes, suggested coordinates and satellite dates. Save it before changing fields. No GPS verification, diagnosis or whole-field estimate is implied.
