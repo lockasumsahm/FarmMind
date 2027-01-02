@@ -2094,3 +2094,50 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .walk-summary p:last-child { margin-bottom:0; }
 @media(max-width:740px){.walk-grid { grid-template-columns:minmax(0,1fr); }.walk-form { display:flex; flex-direction:column; }.walk-head h3 {font-size:35px;} .field-walk .walk-actions button{flex:1 1 auto;} }
 @media print{.field-walk{display:none!important;}}
+
+/* Field finder */
+.workspace-section.finder-page{padding-top:6px}
+.finder-layout{display:grid;grid-template-columns:minmax(320px,.8fr) minmax(0,1.3fr);grid-template-areas:"start map" "crop map";gap:18px;align-items:start}
+.finder-start{grid-area:start}.finder-crop{grid-area:crop}
+.finder{grid-area:map;min-width:0;isolation:isolate;background:var(--paper-strong);border:1px solid var(--rule);padding:clamp(16px,2vw,28px)}
+.finder-layout .input-panel,.finder{border-radius:22px;min-width:0;box-shadow:0 6px 24px #19382906}
+.finder-layout .input-panel>small,.finder-title small{font:600 11px var(--mono);color:#496449;letter-spacing:.1em;display:block;margin-bottom:13px}
+.finder-layout .panel-heading{margin-bottom:16px}
+.finder-layout .panel-heading strong{font-size:18px}
+.finder-layout .panel-heading span,.finder-layout .location-actions>span,.finder-layout .form-footnote{font-size:13px;line-height:1.5;color:#556458}
+.finder-layout .gps-button,.finder-layout .place-search button{min-height:44px;font-size:14px;border-radius:10px}
+.finder-layout input,.finder-layout select{font-size:16px;min-width:0}
+.finder-layout .coordinate-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.finder-layout .coordinate-grid input{width:100%}
+.finder-title,.finder-tools,.finder-options,.finder-key{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.finder-title{justify-content:space-between}
+.finder-title h3{font:400 38px/1 var(--serif);letter-spacing:-.035em}
+.finder-title>svg{box-sizing:content-box;padding:13px;border-radius:50%;background:#e4eddd;color:#245136}
+.finder p{font:400 15px/1.5 var(--sans);color:#516055;margin:10px 0 15px}
+.finder-stage{position:relative;isolation:isolate}
+.finder-map{height:clamp(330px,39vw,510px);width:100%;border-radius:16px;background:#dde7dd;z-index:0}
+.finder-map .leaflet-control-attribution{font-size:11px}
+.finder-map .leaflet-control-zoom a{width:40px;height:40px;line-height:40px}
+.finder-map .leaflet-control-zoom{border:0;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px #17311c22}
+.finder-map .fm-cover{image-rendering:pixelated}
+.fm-pin span{display:block;width:31px;height:31px;background:#172e21;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid white;box-shadow:0 3px 8px #13291870}
+.fm-pin span:after{content:"";display:block;width:10px;height:10px;border-radius:50%;background:#f6df88;margin:7px}
+.finder-map .fm-spot{display:grid;place-items:center;border-radius:50%;border:2px solid white;background:#286340;color:white;box-shadow:0 1px 8px #1236;font:600 14px var(--sans)}
+.finder button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font:600 14px var(--sans);border:1px solid var(--rule-strong);padding:10px 13px;border-radius:11px;background:white;color:#203e28}
+.finder button:disabled{opacity:.62;cursor:default}
+.finder button:not(:disabled):hover{box-shadow:0 1px 5px #193e2b26;filter:brightness(.96)}
+.finder .finder-centre{position:absolute;bottom:23px;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 2px 12px #17371e26}
+.finder-tools{margin-top:13px}
+.finder-tools button:first-child{flex:1;background:#e2ecda}
+.finder-results{padding:16px 0 0}
+.finder-key{font-size:13px;gap:14px;color:#405644}
+.finder-key span:first-child:before,.finder-key span:nth-child(2):before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;background:#29874c;border-radius:3px}
+.finder-key span:nth-child(2):before{background:#c45328}
+.finder-options button{flex:1;white-space:nowrap;padding:8px}
+.finder .finder-credit{font-size:13px}
+.finder-credit a{text-decoration:underline}
+.finder-pin{padding:14px 16px;background:#edf1e8;border-radius:12px;margin:10px 0;display:grid;gap:5px;font-size:14px;line-height:1.5}
+.finder-pin.warn{background:#fff0dc;color:#723713}
+.finder-pin strong{font-family:var(--mono);font-size:13px}
+.finder .finder-confirm{width:100%;background:#214c33;color:white;min-height:52px;font-size:16px}
+@media(max-width:900px){.finder-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"start" "map" "crop"}.finder-page .input-panel{padding:17px}.finder-layout .location-actions{gap:6px}.finder-layout .gps-button{width:100%;justify-content:center}.finder .finder-options button{font-size:12px}.finder .finder-tools button{font-size:13px;padding:9px}.finder-map{height:340px}}

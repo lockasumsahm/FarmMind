@@ -1,7 +1,8 @@
 "use client";
 
+import {FieldFinder} from "./field-finder";
 import { FieldWalk } from "./field-walk";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -231,6 +232,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   const [placeQuery, setPlaceQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [selectedPlace, setSelectedPlace] = useState("");
+  const [confirmed,setConfirmed]=useState(false);
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [crop, setCrop] = useState("");
@@ -267,7 +269,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
   useEffect(()=>{
     try{
       const saved=readSession(sessionStorage.getItem(SESSION_KEY));
-      if(saved){const i=saved.scan.input;setLatitude(String(i.latitude));setLongitude(String(i.longitude));setCrop(i.crop);setPlantingDate(i.plantingDate??"");setAreaAcres(i.areaAcres===null?"":String(i.areaAcres));setVariety(i.variety??"");setSoilTexture(i.soilTexture??"");setIrrigationMethod(i.irrigationMethod??"");setBoundary(i.boundary??[]);setSelectedPlace(saved.place);setPlaceQuery(saved.place);setShowDetails(Boolean(i.plantingDate||i.areaAcres||i.variety||i.soilTexture||i.irrigationMethod));completedSignature.current=signatureForScan(saved.scan);setScan(saved.scan);setRestored(true);}
+      if(saved){setConfirmed(true);const i=saved.scan.input;setLatitude(String(i.latitude));setLongitude(String(i.longitude));setCrop(i.crop);setPlantingDate(i.plantingDate??"");setAreaAcres(i.areaAcres===null?"":String(i.areaAcres));setVariety(i.variety??"");setSoilTexture(i.soilTexture??"");setIrrigationMethod(i.irrigationMethod??"");setBoundary(i.boundary??[]);setSelectedPlace(saved.place);setPlaceQuery(saved.place);setShowDetails(Boolean(i.plantingDate||i.areaAcres||i.variety||i.soilTexture||i.irrigationMethod));completedSignature.current=signatureForScan(saved.scan);setScan(saved.scan);setRestored(true);}
       else sessionStorage.removeItem(SESSION_KEY);
     }catch{setSessionNotice("Browser session storage is unavailable. Reports will not survive a refresh.");}
     setSessionReady(true);
@@ -280,7 +282,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
       if(raw&&(!visibleScan||JSON.parse(raw).id!==visibleScan.generatedAt))sessionStorage.removeItem("farmmind.walk.v1");
     }catch{/* The walk UI handles storage errors. */}
   },[sessionReady,visibleScan]);
-  function clearActiveField(){invalidateSearch();invalidateGps();setScan(null);setLatitude("");setLongitude("");setCrop("");setBoundary([]);setSelectedPlace("");setPlaceQuery("");setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setRestored(false);setError("");try{sessionStorage.removeItem(SESSION_KEY);}catch{}router.push("/scan");}
+  function clearActiveField(){setConfirmed(false);invalidateSearch();invalidateGps();setScan(null);setLatitude("");setLongitude("");setCrop("");setBoundary([]);setSelectedPlace("");setPlaceQuery("");setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setRestored(false);setError("");try{sessionStorage.removeItem(SESSION_KEY);}catch{}router.push("/scan");}
 
   const latitudeNumber = latitude.trim() === "" ? null : Number(latitude);
   const longitudeNumber = longitude.trim() === "" ? null : Number(longitude);
@@ -293,20 +295,22 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
     && longitudeNumber >= -180
     && longitudeNumber <= 180;
   const boundaryValid=boundary.length===0||Boolean(measureBoundary(boundary));
-  const canScan = sessionReady && coordinatesValid && crop.trim().length > 0 && boundaryValid && !scanning;
-  function clearFieldDetails(){setBoundary([]);setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setScan(null);setRestored(false);}
+  const canScan = sessionReady && confirmed && coordinatesValid && crop.trim().length > 0 && boundaryValid && !scanning;
+  function clearFieldDetails(){setConfirmed(false);setBoundary([]);setPlantingDate("");setAreaAcres("");setVariety("");setSoilTexture("");setIrrigationMethod("");setScan(null);setRestored(false);}
 
-  const mapSrc = useMemo(() => {
-    if (!coordinatesValid || latitudeNumber === null || longitudeNumber === null) return null;
-    if (Math.abs(latitudeNumber)>85) return null;
-    const west = Math.max(-180,longitudeNumber - 0.035);
-    const east = Math.min(180,longitudeNumber + 0.035);
-    const south = latitudeNumber - 0.025;
-    const north = latitudeNumber + 0.025;
-    const bbox = [west, south, east, north].join(",");
-    return "https://www.openstreetmap.org/export/embed.html?bbox=" + encodeURIComponent(bbox)
-      + "&layer=mapnik&marker=" + latitudeNumber + "," + longitudeNumber;
-  }, [coordinatesValid, latitudeNumber, longitudeNumber]);
+  function confirmField(p:{lat:number;lon:number}){
+    invalidateGps();invalidateSearch();
+    const moved=latitudeNumber!==p.lat||longitudeNumber!==p.lon;
+    if(moved){
+      if(boundary.length&&!window.confirm("Moving the field clears the current drawing and field details. Continue?"))return;
+      clearFieldDetails();
+      setLatitude(String(p.lat));setLongitude(String(p.lon));
+      setPlaceQuery("");
+      setSelectedPlace("Field pin · "+p.lat.toFixed(5)+", "+p.lon.toFixed(5));
+    }
+    setConfirmed(true);setError("");setPlaces([]);
+    document.getElementById("crop-select")?.scrollIntoView({block:"center",behavior:"smooth"});
+  }
 
   function useCurrentLocation() {
     if (!("geolocation" in navigator)) {
@@ -314,6 +318,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
       return;
     }
     invalidateSearch();
+    setConfirmed(false);
     const request=++gpsGeneration.current;
     setGpsLoading(true);
     setGpsError("");
@@ -353,6 +358,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
 
   async function searchPlaces() {
     if (placeQuery.trim().length < 2) return;
+    setConfirmed(false);
     invalidateGps();
     const request=++searchGeneration.current;
     setSearching(true);
@@ -417,8 +423,8 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
 
 
   const fieldTools = (view:"fieldbook"|"satellite"|"photo") => (<FarmCompanion key={view==="photo"?"photo:"+(inspectionCrop??crop):view} view={view}
-            latitude={coordinatesValid ? latitudeNumber : null}
-            longitude={coordinatesValid ? longitudeNumber : null}
+            latitude={coordinatesValid && confirmed ? latitudeNumber : null}
+            longitude={coordinatesValid && confirmed ? longitudeNumber : null}
             crop={view==="photo" ? inspectionCrop ?? crop : crop}
             placeLabel={selectedPlace}
             variety={variety}
@@ -428,7 +434,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
             areaAcres={areaAcres}
             onSelectField={(field) => {
               invalidateGps();invalidateSearch();
-              setLatitude(field.latitude.toFixed(6));
+              setConfirmed(false);setLatitude(field.latitude.toFixed(6));
               setLongitude(field.longitude.toFixed(6));
               let savedBoundary:Array<{lat:number;lon:number}>=[];
               try{const stored=JSON.parse(localStorage.getItem("farmmind.boundary:"+field.latitude.toFixed(6)+","+field.longitude.toFixed(6))??"null");if(Array.isArray(stored)&&measureBoundary(stored))savedBoundary=stored;}catch{}
@@ -479,27 +485,20 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
         </section>
 
 <section className="platform-home-tools"><div className="platform-intro"><span className="eyebrow">START HERE / آغاز کریں</span><h2>Three simple steps to understand your field.</h2><p>No account is needed to get started. Choose a field, read the report, then record what you find.</p></div><div className="farmer-steps"><Link href="/scan"><span>01</span><strong>Find your field</strong><small lang="ur">اپنا کھیت منتخب کریں</small><p>Use GPS or search for your village. Pick your crop.</p><ArrowRight size={20}/></Link><Link href="/report"><span>02</span><strong>Read your report</strong><small lang="ur">اپنی رپورٹ دیکھیں</small><p>Check the weather, satellite and soil information, then review the suggested field checks.</p><ArrowRight size={20}/></Link><Link href="/crop-plan"><span>03</span><strong>Inspect and keep notes</strong><small lang="ur">معائنہ کریں اور نوٹس لکھیں</small><p>Use the crop guide and journal to record your observations.</p><ArrowRight size={20}/></Link></div><div className="platform-intro secondary-tools-heading"><span className="eyebrow">MORE FARM TOOLS</span><h2>Choose what you need.</h2></div><div className="platform-tool-grid">{navigation.slice(1).map(([href,title,description],index)=><Link className="platform-tool-card" href={href} key={href}><span className="eyebrow">{String(index+1).padStart(2,"0")} / FARM TOOL</span><h3>{title}</h3><p>{description}</p><ArrowRight size={19}/></Link>)}</div></section></>,
-    "/scan": <><PageIntro title="Locate your field." description="Choose a location, draw an optional field boundary and enter your crop details."/>        <section className="workspace-section" id="scan">
-          <div className="section-heading">
-            <div>
-              <div className="eyebrow"><span>02</span> THE FIELD</div>
-              <h2>Find your farm.</h2>
-              <p>Choose a place or enter the field centre. Then select the crop. Drawing a boundary and entering extra crop details are optional.</p><p className="urdu-inline" lang="ur" dir="rtl">اپنے کھیت کی جگہ منتخب کریں، فصل چنیں اور اسکین چلائیں۔</p>
-            </div>
-            <div className="section-index">SCAN / INPUT</div>
-          </div>
-
-          <div className="workspace-grid">
-            <form className="input-panel" onSubmit={submitScan}>
+    "/scan": <><PageIntro title="Find your farm." description="Start with a village or GPS location. Move the pin onto your crops, confirm it and run a scan."/>
+        <section className="workspace-section finder-page" id="scan">
+          <form className="finder-layout" onSubmit={submitScan}>
+            <div className="input-panel finder-start">
+              <small>01 / START NEARBY</small>
               <div className="panel-heading">
                 <div className="panel-icon"><MapPin size={18} /></div>
-                <div><strong>Field location</strong><span>Search a place or use coordinates</span></div>
+                <div><strong>Where is your farm?</strong><span>Use GPS at the field or search a nearby town</span></div>
               </div>
 
-              <label className="field-label" htmlFor="place-search">PLACE SEARCH</label>
+              <label className="field-label" htmlFor="place-search">VILLAGE OR TOWN</label>
               <div className="place-search">
                 <Search size={17} />
-                <input id="place-search" value={placeQuery} onChange={(event) => {invalidateSearch();invalidateGps();setPlaceQuery(event.target.value);}} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();if(!searching)void searchPlaces();}}} placeholder="City, district or village" autoComplete="off" />
+                <input id="place-search" value={placeQuery} onChange={(event) => {invalidateSearch();invalidateGps();setConfirmed(false);setPlaceQuery(event.target.value);}} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();if(!searching)void searchPlaces();}}} placeholder="City, district or village" autoComplete="off" />
                 <button type="button" onClick={() => void searchPlaces()} disabled={searching || placeQuery.trim().length < 2} aria-label="Search places">
                   {searching ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
                 </button>
@@ -509,7 +508,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   {gpsLoading ? <LoaderCircle className="spin" size={15} /> : <LocateFixed size={15} />}
                   {gpsLoading ? "Finding device location…" : "Use my current location"}
                 </button>
-                <span>Use this only when you are at the field. Otherwise search for its village or enter its coordinates.</span>
+                <span>GPS marks your phone. Confirm the field separately.</span>
               </div>
               {gpsError ? <p className="inline-message">{gpsError}</p> : null}
               {searchError ? <p className="inline-message">{searchError}</p> : null}
@@ -524,7 +523,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   ))}
                 </div>
               ) : null}
-              {selectedPlace ? <div className="selected-place"><CheckCircle2 size={14} /> {selectedPlace}</div> : null}
+              {selectedPlace ? <div className="selected-place">{confirmed?<CheckCircle2 size={14}/>:<MapPin size={14}/>} {confirmed?"Field":"Starting point"} · {selectedPlace}</div> : null}
 
               <div className="coordinate-grid">
                 <label>
@@ -538,7 +537,10 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               </div>
               {latitude !== "" && longitude !== "" && !coordinatesValid ? <p className="inline-message">Enter a valid coordinate pair. The supported latitude range is −90° to 90°.</p> : null}
 
-              <div className="field-divider" />
+            </div>
+            <FieldFinder lat={coordinatesValid?latitudeNumber:null} lon={coordinatesValid?longitudeNumber:null} confirmed={confirmed} onConfirm={confirmField} onEdit={()=>setConfirmed(false)} locked={scanning}/>
+            <div className="input-panel finder-crop">
+              <small>03 / SCAN</small>
               <div className="panel-heading crop-heading">
                 <div className="panel-icon"><Sprout size={18} /></div>
                 <div><strong>Crop details</strong><span>Used to frame the field bulletin</span></div>
@@ -597,40 +599,14 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   </label>
                 </div>
               ) : null}
-              {!coordinatesValid?<p className="scan-help" role="status">Step 1: use your location, search for a place, or enter both coordinates.</p>:!crop?<p className="scan-help" role="status">Step 2: choose the crop growing in this field.</p>:!boundaryValid?<p className="scan-help" role="status">Finish or clear the optional boundary before scanning.</p>:<p className="scan-help" role="status">Ready to scan. No account needed.</p>}
+              {!confirmed?<p className="scan-help" role="status">Confirm the pin on your field before scanning.</p>:!crop?<p className="scan-help" role="status">Choose the crop growing in this field.</p>:!boundaryValid?<p className="scan-help" role="status">Finish or clear the optional boundary before scanning.</p>:<p className="scan-help" role="status">Ready to scan. No account needed.</p>}
               {coordinatesValid && <a className="walk-jump" href="#field-boundary">{boundary.length ? "Review field boundary" : "Large farm? Mark corners for a guided photo walk"} ↓</a>}
               <button className="scan-button" type="submit" disabled={!canScan}>
                 {scanning ? <><LoaderCircle className="spin" size={18} /> Collecting public data…</> : <>Run deep scan <ArrowRight size={18} /></>}
               </button>
               <div className="form-footnote"><ShieldCheck size={14} /> A scan sends the selected field details to FarmMind. Completed reports stay in this browser tab for up to 24 hours. Saved farms are stored separately.</div>
-            </form>
-
-            <div className="location-panel">
-              <div className="map-header">
-                <div><span className="eyebrow">LOCATION CONTEXT</span><strong>{selectedPlace || (coordinatesValid ? "Selected field centre" : "Waiting for coordinates")}</strong></div>
-                <span className="map-coordinates">{coordinatesValid ? latitudeNumber?.toFixed(4) + "° / " + longitudeNumber?.toFixed(4) + "°" : "LAT / LON"}</span>
-              </div>
-              {mapSrc ? (
-                <iframe title="OpenStreetMap view of selected field coordinates" src={mapSrc} className="location-map" loading="lazy" />
-              ) : (
-                <div className="map-placeholder">
-                  <div className="map-grid-lines" />
-                  <div className="map-crosshair"><span /><i /></div>
-                  <MapPin size={25} />
-                  <strong>Your field, precisely placed.</strong>
-                  <span>{latitudeNumber!==null&&Math.abs(latitudeNumber)>85?"Street map unavailable near the poles. Enter coordinates to scan.":"Search for a place or enter latitude and longitude to load its map."}</span>
-                </div>
-              )}
-              <div className="map-footer">
-                <span><Globe2 size={14} /> Map tiles · OpenStreetMap</span>
-                <span>{coordinatesValid ? "Point location" : "No location selected"}</span>
-              </div>
-              <div className="map-caption">
-                <span className="caption-mark">i</span>
-                <p>The drawn boundary guides vegetation sampling only; it is not independently verified. Weather, soil and solar products remain tied to the selected coordinate.</p>
-              </div>
             </div>
-          </div>
+          </form>
           {coordinatesValid && latitudeNumber !== null && longitudeNumber !== null ? <BoundaryPlanner key={latitudeNumber.toFixed(6)+","+longitudeNumber.toFixed(6)} latitude={latitudeNumber} longitude={longitudeNumber} points={boundary} onChange={setBoundary} onApply={(acres)=>{setAreaAcres(String(acres));setShowDetails(true);setScan(null);}} /> : null}
           {fieldTools("fieldbook")}
           {error ? <div className="error-banner" role="alert"><CircleAlert size={18} /><div><strong>Scan could not complete</strong><span>{error}</span>{visibleScan?<Link href="/report">Open your previous dated report</Link>:null}</div><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div> : null}

@@ -82,6 +82,7 @@ async function main(){
  await page.getByRole("button",{name:"Use my current location"}).click();
  await page.getByPlaceholder("30.19").waitFor();
  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('input[placeholder="30.19"]').value)-30.19)<0.000001);
+ await page.getByRole("button",{name:"Use this field pin"}).click();
  await page.locator("#crop-select").selectOption("Wheat");
  await page.getByRole("button",{name:"Personal crop profile",exact:false}).click();
  await page.locator('input[type="date"]').fill("2026-11-15");
@@ -96,6 +97,7 @@ async function main(){
  await page.getByLabel("Name this field").fill("QA field");await page.getByRole("button",{name:"Save current field"}).click();
  await page.reload({waitUntil:"domcontentloaded"});await page.getByRole("button",{name:"Open field"}).click();
  assert.equal(await page.locator("#crop-select").inputValue(),"Wheat");
+ if(await page.getByRole("button",{name:"Use this field pin"}).count())await page.getByRole("button",{name:"Use this field pin"}).click();
  // Reuse actual scan response to isolate UI workflow from a second upstream call.
  await page.route("**/api/scan",async route=>{const body=route.request().postDataJSON();await route.fulfill({json:{...scan,input:{...scan.input,...body}}});});
  await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor({timeout:15000});assert.equal(new URL(page.url()).pathname,"/report");assert.equal(await page.locator("#crop-select").count(),0);
@@ -143,7 +145,7 @@ async function main(){
  await navigate("/scan","Field scan");
  await page.locator("#crop-select").selectOption("Rice");await page.locator("#scan-report").waitFor({state:"detached"});
  await navigate("/crop-plan","Crop plan");await page.getByText("Crop reference and field journal are available without a scan.",{exact:false}).waitFor();await page.getByRole("tab",{name:"Field journal"}).click();await navigate("/scan","Field scan");
- await page.getByRole("button",{name:"Open field"}).click();await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor();await navigate("/crop-plan","Crop plan");await page.getByRole("tab",{name:"Field journal"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Open field"}).click();await page.getByRole("button",{name:"Use this field pin"}).click();await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor();await navigate("/crop-plan","Crop plan");await page.getByRole("tab",{name:"Field journal"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Delete field note"}).click();await page.getByText("Automated test observation",{exact:true}).waitFor({state:"detached"});
  await navigate("/crops","Crop library");
  await page.getByLabel("Search crop library").fill("mango");await page.getByRole("button",{name:"Use Mango in field scanner"}).click();await page.waitForURL("**/scan");assert.equal(await page.locator("#crop-select").inputValue(),"Mango");

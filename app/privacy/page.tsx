@@ -16,6 +16,7 @@ export default function PrivacyPage() {
         <h2>1. Information you choose to provide</h2>
         <p>FarmMind may process field coordinates, a place you search for, crop selection, planting date, field area, optional field boundaries, variety, soil texture, irrigation method, crop-journal notes and information you choose to include in a scan. Your device location is requested only after you press the location button; FarmMind does not continuously track your location.</p>
         <h2>2. Public data providers</h2>
+        <p>The field finder loads map tiles from OpenStreetMap for your visible area. When you check for nearby cropland, FarmMind processes the map centre and requests the relevant ESA WorldCover raster blocks from public AWS storage. Confirm your pin before starting the field scan.</p>
         <p>When you request a scan, the selected coordinates are sent from the FarmMind server to relevant public-data providers so they can return satellite, weather, soil, solar and modelled water information. Providers may include Element 84 Earth Search, Copernicus, NASA ORNL DAAC, NASA POWER, Open-Meteo, ISRIC SoilGrids and FAO WaPOR. Each provider operates under its own terms and privacy practices.</p>
         <p>Place search sends the search text to Open-Meteo geocoding. Satellite scene browsing requests catalogue results for the selected coordinates. Optional mandi-price lookup sends the selected crop and market to PakDataHub when that integration is configured and used.</p>
         <h2>3. Information stored on your device</h2>
