@@ -59,6 +59,7 @@ export type FarmScan = {
     cec: SoilValue | null;
   };
   solar: {
+    timeStandard?: "LST";
     averageKwhM2Day: number | null;
     startDate: string | null;
     endDate: string | null;
@@ -292,85 +293,94 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
     const now = Date.now();
     const hourly = data.hourly ?? {};
     const times = hourly.time ?? [];
-    const parseUtc = (value: string) => Date.parse(value.endsWith("Z") ? value : value + "Z");
-    const latestHourlyValue = (values?: number[]) => {
-      for (let index = times.length - 1; index >= 0; index -= 1) {
-        const stamp = parseUtc(times[index]);
-        if (Number.isFinite(stamp) && stamp <= now && now - stamp <= 4 * 60 * 60 * 1000) {
-          const value = finite(values?.[index]);
-          if (value !== null) return { value, time: times[index] };
-        }
+    const hour = 3_600_000;
+    const lastCompleteHour = Math.floor(now / hour) * hour;
+    const parseUtc = (value?: string) => {
+      if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z?$/.test(value)) return NaN;
+      const stamp = Date.parse(value.replace(/Z?$/, "Z"));
+      return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0,16) === value.slice(0,16) ? stamp : NaN;
+    };
+    const valid = (value: unknown, min: number, max: number) => {
+      const n = finite(value);
+      return n !== null && n >= min && n <= max ? n : null;
+    };
+    // An ambiguous timestamp must never replace a missing observation.
+    const hours = new Map<number, number | null>();
+    times.forEach((time, i) => {
+      const stamp = parseUtc(time);
+      if (stamp % hour === 0) hours.set(stamp, hours.has(stamp) ? null : i);
+    });
+    const latestHourlyValue = (values: number[] | undefined, max: number) => {
+      for (let stamp = lastCompleteHour; stamp >= now - 4 * hour; stamp -= hour) {
+        const index = hours.get(stamp);
+        if (index == null) continue;
+        const value = valid(values?.[index], 0, max);
+        if (value !== null) return { value, time: times[index] };
       }
       return { value: null, time: null };
     };
-
-    const sumWindow = (from: number, to: number) => {
+    // Open-Meteo timestamps precipitation at the END of the preceding hour.
+    const sumWindow = (from: number) => {
       let sum = 0;
-      let count = 0;
-      for (let index = 0; index < times.length; index += 1) {
-        const stamp = parseUtc(times[index]);
-        const value = finite(hourly.precipitation?.[index]);
-        if (value !== null && stamp > from && stamp <= to) {
-          sum += value;
-          count += 1;
-        }
+      for (let i = 1; i <= 24; i++) {
+        const index = hours.get(from + i * hour);
+        if (index == null) return null;
+        const value = valid(hourly.precipitation?.[index], 0, 1000);
+        if (value === null) return null;
+        sum += value;
       }
-      return count === 24 ? Number(sum.toFixed(1)) : null;
+      return Number(sum.toFixed(1));
     };
-
     const daily = data.daily ?? {};
-    const today = ymd(new Date());
-    const futureIndexes = (daily.time ?? [])
-      .map((date, index) => ({ date, index }))
-      .filter((item) => item.date >= today)
-      .slice(0, 7);
-    const maxValues = futureIndexes
-      .map((item) => finite(daily.temperature_2m_max?.[item.index]))
-      .filter((value): value is number => value !== null);
-    const rainValues = futureIndexes
-      .map((item) => finite(daily.precipitation_sum?.[item.index]))
-      .filter((value): value is number => value !== null);
-    const hasFullSevenDayMax = futureIndexes.length === 7 && maxValues.length === 7;
-    const hasFullSevenDayRain = futureIndexes.length === 7 && rainValues.length === 7;
-    const et0Values = futureIndexes
-      .map((item) => finite(daily.et0_fao_evapotranspiration?.[item.index]))
-      .filter((value): value is number => value !== null);
-    const hasFullSevenDayEt0 = futureIndexes.length === 7 && et0Values.length === 7;
-    const forecast = futureIndexes.map((item) => ({
-      date: item.date,
-      maxC: finite(daily.temperature_2m_max?.[item.index]),
-      rainMm: finite(daily.precipitation_sum?.[item.index]),
-      et0Mm: finite(daily.et0_fao_evapotranspiration?.[item.index])
-    }));
-    const temperatureNowC = finite(data.current?.temperature_2m);
-    const windKmh = finite(data.current?.wind_speed_10m);
-    // Hourly precipitation values are aligned to the start of each hour. Use the
-    // last fully completed hour and request two past days so the 24-hour window is complete.
-    const lastCompleteHour = Math.floor(now / 3_600_000) * 3_600_000 - 3_600_000;
-    const rainPast24hMm = sumWindow(lastCompleteHour - DAY, lastCompleteHour);
-    const rainNext24hMm = sumWindow(lastCompleteHour, lastCompleteHour + DAY);
+    const dates = daily.time ?? [];
+    const forecast: WeatherResult["forecast"] = [];
+    for (let i = 0; i < 7; i++) {
+      const date = ymd(new Date(now + i * DAY));
+      const index = dates.indexOf(date);
+      if (index < 0 || index !== dates.lastIndexOf(date)) continue;
+      forecast.push({
+        date,
+        maxC: valid(daily.temperature_2m_max?.[index], -100, 70),
+        rainMm: valid(daily.precipitation_sum?.[index], 0, 3000),
+        et0Mm: valid(daily.et0_fao_evapotranspiration?.[index], 0, 100)
+      });
+    }
+    const maxValues = forecast.flatMap(day => day.maxC ?? []);
+    const rainValues = forecast.flatMap(day => day.rainMm ?? []);
+    const et0Values = forecast.flatMap(day => day.et0Mm ?? []);
+    const hasFullSevenDayMax = maxValues.length === 7;
+    const hasFullSevenDayRain = rainValues.length === 7;
+    const hasFullSevenDayEt0 = et0Values.length === 7;
+    const age = now - parseUtc(data.current?.time);
+    const current = age >= 0 && age <= 2 * hour ? data.current : undefined;
+    const temperatureNowC = valid(current?.temperature_2m, -100, 70);
+    const windKmh = valid(current?.wind_speed_10m, 0, 500);
+    const rainPast24hMm = sumWindow(lastCompleteHour - DAY);
+    const rainNext24hMm = sumWindow(lastCompleteHour);
     const rainNext7dMm = hasFullSevenDayRain ? Number(rainValues.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
     const referenceEt0Next7dMm = hasFullSevenDayEt0 ? Number(et0Values.reduce((sum, value) => sum + value, 0).toFixed(1)) : null;
     const temperatureMaxNext7dC = hasFullSevenDayMax ? Math.max(...maxValues) : null;
     const heatwaveDaysNext7d = hasFullSevenDayMax
       ? maxValues.filter((value) => value >= 40).length
       : null;
-    const vpdSample = latestHourlyValue(hourly.vapour_pressure_deficit);
-    const surfaceSample = latestHourlyValue(hourly.soil_moisture_0_to_1cm);
-    const rootSample = latestHourlyValue(hourly.soil_moisture_9_to_27cm);
+    const vpdSample = latestHourlyValue(hourly.vapour_pressure_deficit, 40);
+    const surfaceSample = latestHourlyValue(hourly.soil_moisture_0_to_1cm, 1);
+    const rootSample = latestHourlyValue(hourly.soil_moisture_9_to_27cm, 1);
     const vpdKpa = vpdSample.value;
     const soilSurface = surfaceSample.value;
     const soilRoot = rootSample.value;
-    const observedAt = data.current?.time ?? rootSample.time ?? vpdSample.time ?? null;
-    const availableCount = [
+    const observedAt = (temperatureNowC !== null || windKmh !== null ? current?.time : null) ?? rootSample.time ?? vpdSample.time ?? surfaceSample.time;
+    const metrics = [
+      windKmh, rainPast24hMm, rainNext24hMm, soilSurface,
       temperatureNowC,
       temperatureMaxNext7dC,
       rainNext7dMm,
       referenceEt0Next7dMm,
       vpdKpa,
       soilRoot
-    ].filter((value) => value !== null).length;
-    const status: SourceStatus["status"] = availableCount >= 4 ? "available" : availableCount > 0 ? "partial" : "unavailable";
+    ];
+    const availableCount = metrics.filter(value => value !== null).length;
+    const status: SourceStatus["status"] = availableCount === metrics.length ? "available" : availableCount > 0 || maxValues.length + rainValues.length + et0Values.length > 0 ? "partial" : "unavailable";
 
     return {
       temperatureNowC,
@@ -392,7 +402,7 @@ async function getWeather(latitude: number, longitude: number): Promise<WeatherR
         status,
         status === "unavailable"
           ? "The forecast feed returned no usable weather values."
-          : "Forecast and hourly model values returned. Hourly VPD and soil moisture are read from the hourly series, not the current endpoint.",
+          : "Open-Meteo model data. Daily totals use UTC days beginning today. Rain windows meet at the most recent whole UTC hour. Missing or invalid readings are excluded.",
         observedAt,
         "https://open-meteo.com/en/docs"
       )
@@ -446,12 +456,15 @@ async function getSoilRest(latitude: number, longitude: number): Promise<SoilRes
       };
     }>(SOIL_URL + "?" + params.toString(), 6_000);
 
+    const maximum = new Map([["phh2o",14],["nitrogen",100],["clay",100],["sand",100],["cec",200]]);
     const mapped: Record<string, SoilValue | null> = {};
     for (const layer of data.properties?.layers ?? []) {
       const raw = layer.depths?.[0]?.values?.mean;
       const factor = finite(layer.unit_measure?.d_factor);
       const value = typeof raw === "number" && Number.isFinite(raw) && factor !== null && factor > 0 ? raw / factor : null;
-      mapped[String(layer.name)] = value !== null && Number.isFinite(value)
+      const limit = maximum.get(layer.name ?? "");
+      if (limit === undefined) continue;
+      mapped[String(layer.name)] = value !== null && value >= 0 && value <= limit && !(layer.name === "phh2o" && value === 0)
         ? {
             value,
             unit: layer.unit_measure?.target_units || layer.unit_measure?.mapped_units || "source units"
@@ -528,40 +541,47 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
     latitude: String(latitude),
     start: ymd(start).replaceAll("-", ""),
     end: ymd(end).replaceAll("-", ""),
-    "time-standard":"UTC",
+    "time-standard":"LST",
     format: "JSON"
   });
   const empty = {averageKwhM2Day:null,startDate:null,endDate:null,daysUsed:0};
   try {
     const data = await fetchJson<{
+      header?: { time_standard?: string; fill_value?: number };
+      parameters?: Record<string,{units?: string}>;
       properties?: { parameter?: Record<string,Record<string,number>> };
     }>(POWER_URL + "?" + params.toString(), 15_000, 21_600);
+    if (data.header?.time_standard !== "LST") throw new Error("Unexpected NASA POWER time standard.");
     const values = data.properties?.parameter ?? {};
+    const units = data.parameters?.ALLSKY_SFC_SW_DWN?.units;
+    const divisor = units === "MJ/m^2/day" ? 3.6 : units === "kW-hr/m^2/day" || units === "kWh/m^2/day" ? 1 : null;
     const inRange = (key:string,min:number,max:number) => {
       const raw = values[key] ?? {};
       return (date:string):number|null => {
         const value = finite(raw[date]);
-        return value !== null && value >= min && value <= max ? value : null;
+        return value !== null && value !== data.header?.fill_value && value >= min && value <= max ? value : null;
       };
     };
     const getMean=inRange("T2M",-80,65), getMax=inRange("T2M_MAX",-80,70), getMin=inRange("T2M_MIN",-90,65);
     const getRain=inRange("PRECTOTCORR",0,2000), getHumidity=inRange("RH2M",0,100);
     const getWind=inRange("WS2M",0,100), getSolar=inRange("ALLSKY_SFC_SW_DWN",0,60);
-    const dateSet = new Set<string>([
-      ...Object.keys(values.T2M ?? {}), ...Object.keys(values.T2M_MAX ?? {}),
-      ...Object.keys(values.PRECTOTCORR ?? {}), ...Object.keys(values.ALLSKY_SFC_SW_DWN ?? {})
-    ]);
-    const dates = [...dateSet].filter(date=>/^\d{8}$/.test(date)).sort();
+    const dates = Array.from({length:31}, (_, i) => ymd(new Date(start.getTime()+i*DAY)).replaceAll("-", ""));
+    const solarReading = (date: string) => {
+      const raw = getSolar(date);
+      if (raw === null || divisor === null || raw / divisor > 17) return null;
+      return raw / divisor;
+    };
     const history = dates.map(date=>({
       date:date.slice(0,4)+"-"+date.slice(4,6)+"-"+date.slice(6,8),
       meanC:getMean(date),maxC:getMax(date),minC:getMin(date),rainMm:getRain(date),
-      humidityPct:getHumidity(date),windMps:getWind(date),solarKwhM2Day:getSolar(date)
+      humidityPct:getHumidity(date),windMps:getWind(date),solarKwhM2Day:solarReading(date)
     })).filter(row=>Object.values(row).slice(1).some(value=>value!==null));
     const solarValues=history.map(row=>row.solarKwhM2Day).filter((value):value is number=>value!==null);
     const average=solarValues.length?Number((solarValues.reduce((sum,value)=>sum+value,0)/solarValues.length).toFixed(2)):null;
     const count=history.reduce((sum,row)=>sum+Object.values(row).slice(1).filter(value=>value!==null).length,0);
-    const status:SourceStatus["status"]=history.length>0&&count>=history.length*4?"available":count>0?"partial":"unavailable";
+    const status:SourceStatus["status"]=count===dates.length*7?"available":count>0?"partial":"unavailable";
     const solar={
+      timeStandard:"LST" as const,
       averageKwhM2Day:average,
       startDate:solarValues.length?history.find(row=>row.solarKwhM2Day!==null)?.date??null:null,
       endDate:solarValues.length?[...history].reverse().find(row=>row.solarKwhM2Day!==null)?.date??null:null,
@@ -571,7 +591,7 @@ async function getSolar(latitude: number, longitude: number): Promise<SolarResul
       solar,history,
       status:sourceStatus("solar","NASA POWER agroclimatology",status,
         status==="unavailable"?"NASA POWER returned no valid daily agroclimatology values for this date window."
-          :"Daily gridded estimates returned for "+history.length+" dates. Includes temperature, rainfall, humidity, wind and solar radiation; recent near-real-time values may be revised. Not a weather-station record.",
+          :"Daily gridded estimates for "+history.length+" of 31 local solar days. Valid solar radiation on "+solarValues.length+" days (kWh/m²/day). Recent values may be revised.",
         history.length?history[history.length-1].date:null,"https://power.larc.nasa.gov/")
     };
   } catch(error) {
@@ -658,13 +678,33 @@ function buildBulletin(
   };
 }
 
+// Keep slow remote raster reads from exhausting the client’s 55-second timeout.
+// Individual HTTP and pixel requests also enforce their own abort signals.
+async function rasterResult<T>(work: Promise<T>, fallback: T, ms = 45_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), ms); });
+    return await Promise.race([work, deadline]);
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function runFarmScan(input: Input): Promise<FarmScan> {
   const [ndvi, weather, soil, solar, wapor] = await Promise.all([
-    getNdvi(input.latitude, input.longitude,input.boundary),
+    rasterResult<NdviResult>(getNdvi(input.latitude, input.longitude,input.boundary), {
+      series: [], status: sourceStatus("ndvi","Satellite vegetation index","unavailable",
+        "Vegetation sampling failed or timed out.",null,"https://earth-search.aws.element84.com/")
+    }),
     getWeather(input.latitude, input.longitude),
     getSoil(input.latitude, input.longitude),
     getSolar(input.latitude, input.longitude),
-    getWapor(input.latitude, input.longitude)
+    rasterResult<WaporResult>(getWapor(input.latitude, input.longitude), {
+      fraction:null, percent:null, date:null, updatedAt:null,
+      status:sourceStatus("wapor","FAO WaPOR","unavailable","WaPOR sampling failed or timed out.",null,"https://www.fao.org/in-action/remote-sensing-for-water-productivity/wapor-data/en")
+    })
   ]);
 
   const latest = ndvi.series.length ? ndvi.series[ndvi.series.length - 1] : null;

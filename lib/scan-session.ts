@@ -9,7 +9,7 @@ export const scanSchema=z.object({
  vegetation:z.object({latest:v,previous:v,trend:z.enum(["rising","steady","falling","unknown"]),latestDate:dt,series:z.array(z.object({date:d,ndvi:n.min(-1).max(1)})).max(200)}),
  weather:z.object({temperatureNowC:v,temperatureMaxNext7dC:v,rainPast24hMm:v,rainNext24hMm:v,rainNext7dMm:v,referenceEt0Next7dMm:v,vpdKpa:v,windKmh:v,soilSurface:v,soilRoot:v,heatwaveDaysNext7d:v,forecast:z.array(z.object({date:d,maxC:v,rainMm:v,et0Mm:v})).max(7),observedAt:dt}),
  soil:z.object({ph:soil,nitrogen:soil,clay:soil,sand:soil,cec:soil}),
- solar:z.object({averageKwhM2Day:v,startDate:dt,endDate:dt,daysUsed:n.int().nonnegative()}),
+ solar:z.object({timeStandard:z.literal("LST").optional(),averageKwhM2Day:v,startDate:dt,endDate:dt,daysUsed:n.int().nonnegative()}),
  climateHistory:z.array(z.object({date:d,meanC:v,maxC:v,minC:v,rainMm:v,humidityPct:v,windMps:v,solarKwhM2Day:v})).max(366),
  wapor:z.object({relativeSoilMoistureFraction:v,relativeSoilMoisturePercent:v,date:dt,updatedAt:dt,resolutionM:n.positive()}),
  dataCoverage:z.object({availableSources:n.int().min(0).max(5),totalSources:z.literal(5),percent:n.min(0).max(100)}),

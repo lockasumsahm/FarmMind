@@ -97,3 +97,11 @@ This is a modelled remote-sensing indicator. It is not a soil probe reading, vol
 - Users can export/import validated local backups.
 - Optional Supabase cloud archives are manually uploaded and scoped to an authenticated account; they are not continuous synchronization.
 - Optional photo review sends an image to the configured AI provider only after submission. FarmMind does not persist the uploaded image itself.
+
+## Scan completeness and time conventions
+
+Open-Meteo daily totals cover today and the next six UTC dates. Each hourly precipitation timestamp closes the preceding hour. Both 24-hour windows meet at the latest whole UTC hour and require 24 distinct valid intervals. Current weather older than two hours is withheld.
+
+NASA POWER history uses 31 local solar days ending three days before the scan. The API marks these with `solar.timeStandard = "LST"`. Older saved reports use UTC. The server divides MJ/m²/day by 3.6 to obtain kWh/m²/day. Unknown solar units and fill values are excluded. The average uses only the reported count of valid days.
+
+A partial feed counts toward the usable feed count. This percentage measures source availability only. When all five feeds are unavailable the scan returns HTTP 503 with a retry interval and source diagnostics.

@@ -67,7 +67,8 @@ async function sample(lat:number,lon:number):Promise<WaporRsmResult> {
     if(!Number.isFinite(length)||length<=0||length>5_000_000_000) {
       return unavailable("The WaPOR raster size could not be safely verified.");
     }
-    const tiff=await fromUrl(file.toString(),{maxRanges:4},AbortSignal.timeout(18000));
+    const signal=AbortSignal.timeout(18000);
+    const tiff=await fromUrl(file.toString(),{maxRanges:4},signal);
     const image=await tiff.getImage();
     const keys=image.getGeoKeys();
     const bbox=image.getBoundingBox();
@@ -78,7 +79,7 @@ async function sample(lat:number,lon:number):Promise<WaporRsmResult> {
     if(width<1||height<1||width*height>10_000_000_000) return unavailable("The WaPOR raster dimensions failed validation.");
     const x=Math.min(width-1,Math.floor((lon-bbox[0])/(bbox[2]-bbox[0])*width));
     const y=Math.min(height-1,Math.floor((bbox[3]-lat)/(bbox[3]-bbox[1])*height));
-    const values=await image.readRasters({window:[x,y,x+1,y+1],samples:[0],interleave:true});
+    const values=await image.readRasters({signal,window:[x,y,x+1,y+1],samples:[0],interleave:true});
     const raw=Number(values[0]),nodata=latest.noDataValue??image.getGDALNoData();
     if(!Number.isFinite(raw)||(nodata!==null&&nodata!==undefined&&raw===nodata)) {
       return unavailable("FAO WaPOR has no valid relative-soil-moisture pixel at this coordinate.");

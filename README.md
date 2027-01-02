@@ -2,7 +2,7 @@
 
 **Field intelligence, grounded in public data.**
 
-FarmMind is a coordinate-based agricultural screening tool. A user selects a real place or enters latitude and longitude, chooses a crop, and requests a field scan. The server queries public earth-observation, weather, soil and solar datasets, preserves their original units and timestamps, and returns a source-linked field bulletin.
+FarmMind is a coordinate-based agricultural screening tool. A user selects a real place or enters latitude and longitude, chooses a crop, and requests a field scan. The server queries public earth-observation, weather, soil and solar datasets, normalizes units and labels each time basis, and returns a source-linked field bulletin.
 
 FarmMind does not use demo measurements, seeded farm records, synthetic sensor readings or default scores. If a provider returns no usable data, the corresponding value stays unavailable.
 
@@ -27,7 +27,7 @@ FarmMind does not use demo measurements, seeded farm records, synthetic sensor r
 | Weather | Open-Meteo Forecast API | Current temperature and wind, hourly precipitation/VPD/soil moisture, daily temperature, precipitation and FAO reference evapotranspiration (ET₀) |
 | Soil | ISRIC SoilGrids v2 WCS | Topsoil pH, nitrogen, clay, sand and CEC at 0–5 cm, when raster cells are available |
 | Relative root-zone moisture | FAO WaPOR v3 L1-RSM-D | Global 300 m dekadal relative soil-moisture fraction, sampled from the latest Cloud Optimized GeoTIFF with HTTP byte ranges |
-| Agroclimate and solar | NASA POWER Daily API | Daily mean/min/max temperature, precipitation, relative humidity, 2 m wind and all-sky solar radiation; UTC dates and a recent 30-day window |
+| Agroclimate and solar | NASA POWER Daily API | Daily mean/min/max temperature, precipitation, relative humidity, 2 m wind and all-sky solar radiation; local solar dates over a 31-day window |
 | Wholesale prices (Pakistan) | PakDataHub API, attributed to Punjab and Sindh agriculture department market information services | Daily mandi wholesale prices by crop and market; optional free API key; not farm-gate offers or guaranteed sale prices |
 
 All external measurements are fetched by the server at scan time. Source status, source links and the latest available observation date are included in each report.

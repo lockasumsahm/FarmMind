@@ -734,7 +734,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                 <p className="solar-copy">Mean daily all-sky surface shortwave radiation from NASA POWER.</p>
                 <div className="solar-period"><CalendarDays size={15} /> {scan.solar.startDate && scan.solar.endDate ? dateText(scan.solar.startDate) + " — " + dateText(scan.solar.endDate) : "Observation window unavailable"}<span>{scan.solar.daysUsed} valid days</span></div>
                 <div className="power-history">
-                  <div className="forecast-table-heading"><strong>Recent NASA POWER agroclimate</strong><span>Daily grid data · UTC</span></div>
+                  <div className="forecast-table-heading"><strong>Recent NASA POWER agroclimate</strong><span>Daily grid data · {scan.solar.timeStandard === "LST" ? "Local solar time" : "UTC"}</span></div>
                   {scan.climateHistory.slice(-7).map(day=>(
                     <div className="power-history-row" key={day.date}>
                       <span>{dateText(day.date)}</span>

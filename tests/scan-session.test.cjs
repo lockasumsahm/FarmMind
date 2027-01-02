@@ -17,3 +17,8 @@ test("reject unsafe URLs and malformed dates and history",()=>{assert.equal(pars
 test("session rejects expired, future, corrupt and oversized data",()=>{assert.equal(readSession(serialize(),now+MAX_AGE+1),null);assert.equal(readSession(serialize(),now-120000),null);assert.equal(readSession("{",now),null);assert.equal(readSession("x".repeat(500001),now),null);});
 test("response must match field and crop parameters",()=>{assert.ok(sameScanInput(input,{...input}));assert.equal(sameScanInput(input,{...input,crop:"Rice"}),false);assert.equal(sameScanInput(input,{...input,latitude:31}),false);assert.equal(sameScanInput(input,{...input,boundary:[{lat:30,lon:71}]}),false);});
 test("restore signature preserves field data",()=>{assert.equal(signatureForScan(scan),JSON.stringify(["30.19","71.47","Wheat","","","","","",[]]));});
+test("saved reports preserve the NASA local solar day convention",()=>{
+  const report={...scan,solar:{...scan.solar,timeStandard:"LST"}};
+  assert.equal(readSession(serialize(report),now).scan.solar.timeStandard,"LST");
+  assert.equal(parseScan(scan).solar.timeStandard,undefined);
+});

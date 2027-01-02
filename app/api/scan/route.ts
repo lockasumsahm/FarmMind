@@ -44,6 +44,10 @@ export async function POST(request: Request) {
       return NextResponse.json({error:"The field boundary is invalid or exceeds the supported area. Check the corners and try again."},{status:400});
     }
     const scan = await runFarmScan(parsed.data);
+    if (scan.dataCoverage.availableSources === 0) {
+      return NextResponse.json({ error: "No usable field data returned. Check the location or try again later.", sources: scan.sources },
+        { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "60" } });
+    }
     return NextResponse.json(scan, {
       headers: {
         "Cache-Control": "no-store",

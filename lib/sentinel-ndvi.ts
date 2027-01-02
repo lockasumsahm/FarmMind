@@ -142,7 +142,8 @@ async function readPixels(
   offset:number,
   nodata:number|null
 ):Promise<Array<number|null>> {
-  const tiff=await fromUrl(href,{maxRanges:4},AbortSignal.timeout(12_000));
+  const signal=AbortSignal.timeout(12_000);
+  const tiff=await fromUrl(href,{maxRanges:4},signal);
   const image=await tiff.getImage();
   const bbox=image.getBoundingBox();
   if(!bbox||bbox.length!==4)return coordinates.map(()=>null);
@@ -156,7 +157,7 @@ async function readPixels(
     }
     const x=Math.min(width-1,Math.floor((coordinate.x-west)/(east-west)*width));
     const y=Math.min(height-1,Math.floor((north-coordinate.y)/(north-south)*height));
-    const raster=await image.readRasters({window:[x,y,x+1,y+1],samples:[0],interleave:true});
+    const raster=await image.readRasters({signal,window:[x,y,x+1,y+1],samples:[0],interleave:true});
     const raw=Number(raster[0]);
     const missing=nodata??image.getGDALNoData();
     if(!Number.isFinite(raw)||(missing!==null&&missing!==undefined&&raw===missing)){
