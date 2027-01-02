@@ -77,7 +77,11 @@ async function main(){
  try{
  const mainResponse=await page.goto(base,{waitUntil:"domcontentloaded"});assert.match(mainResponse.headers()["content-security-policy"]||"",/default-src/);assert.ok(mainResponse.headers()["strict-transport-security"]);
   const guideResponse=await fetch(base+"/guide");assert.equal(guideResponse.status,200);const privacyResponse=await fetch(base+"/privacy");assert.equal(privacyResponse.status,200);const termsResponse=await fetch(base+"/terms");assert.equal(termsResponse.status,200);const robotsResponse=await fetch(base+"/robots.txt");assert.equal(robotsResponse.status,200);assert.match(await robotsResponse.text(),/sitemap\.xml/);const sitemapResponse=await fetch(base+"/sitemap.xml");assert.equal(sitemapResponse.status,200);const sitemapText=await sitemapResponse.text();assert.match(sitemapText,/farm-mind-two\.vercel\.app/);assert.match(sitemapText,/\/research/);const socialCard=await fetch(base+"/opengraph-image");assert.equal(socialCard.status,200);assert.match(socialCard.headers.get("content-type")||"",/image\/png/);
-  await page.getByRole("button",{name:"Open navigation"}).click();assert.equal(await page.locator("#primary-navigation").isVisible(),true);await page.locator("#primary-navigation").getByRole("link",{name:"Crop library"}).click();await page.waitForURL("**/crops");await page.getByLabel("Search crop library").waitFor();assert.equal(await page.getByRole("button",{name:"Open navigation"}).getAttribute("aria-expanded"),"false");assert.equal(await page.locator("#crop-select").count(),0);
+  await page.getByRole("button",{name:"Field tools",exact:true}).click();
+  assert.equal(await page.locator(".tool-rows a").count(),4);
+  await page.getByRole("button",{name:"Open navigation"}).click();
+  await page.getByLabel("Find a tool or page").fill("Crop library");
+  assert.equal(await page.locator("#primary-navigation").isVisible(),true);await page.locator("#primary-navigation").getByRole("link",{name:"Crop library"}).click();await page.waitForURL("**/crops");await page.getByLabel("Search crop library").waitFor();assert.equal(await page.getByRole("button",{name:"Open navigation"}).getAttribute("aria-expanded"),"false");assert.equal(await page.locator("#crop-select").count(),0);
   await page.goto(base+"/scan",{waitUntil:"domcontentloaded"});await page.locator("#crop-select").waitFor();
  await page.getByRole("button",{name:"Use my current location"}).click();
  await page.getByPlaceholder("30.19").waitFor();
@@ -102,6 +106,12 @@ async function main(){
  await page.route("**/api/scan",async route=>{const body=route.request().postDataJSON();await route.fulfill({json:{...scan,input:{...scan.input,...body}}});});
  await page.getByRole("button",{name:"Run deep scan"}).click();await page.locator("#scan-report").waitFor({timeout:15000});assert.equal(new URL(page.url()).pathname,"/report");assert.equal(await page.locator("#crop-select").count(),0);
  await page.getByRole("heading",{name:"What should I check today?"}).waitFor();
+ if(scan.weather.forecast.length){
+   await page.getByRole("button",{name:"Rain",exact:true}).click();
+   assert.equal(await page.locator(".week").getAttribute("data-kind"),"rainMm");
+   await page.getByRole("button",{name:"Reference ET",exact:true}).click();
+   assert.equal(await page.locator(".week strong").count(),7);
+ }
  const walk=page.locator(".field-walk");
  await walk.waitFor();
  assert.equal(await walk.locator(".walk-tabs button").count(),3);

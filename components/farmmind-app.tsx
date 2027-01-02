@@ -1,5 +1,6 @@
 "use client";
 
+import {ForecastStrip} from "./forecast-strip";
 import {FieldFinder} from "./field-finder";
 import { FieldWalk } from "./field-walk";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -7,6 +8,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import {
+  BookOpen, House, ScanLine, ClipboardList, History, FolderOpen, Camera, Store, NotebookPen, LayoutGrid,
   Activity,
   ArrowDownRight,
   ArrowRight,
@@ -214,13 +216,88 @@ function SourceRow({ source }: { source: SourceStatus }) {
   );
 }
 
-const navigation = [["/","Overview","The FarmMind homepage"],["/scan","Field scan","Select your field and collect real public data"],["/report","Field report","Weather, vegetation, soil and source evidence"],["/satellite","Satellite imagery","Browse dated Sentinel-2 and Landsat scenes"],["/crop-doctor","Crop doctor","Photo review and guided crop inspection"],["/crops","Crop library","Explore nine crop profiles"],["/crop-plan","Crop plan","Growth stages, tailored guidance and field journal"],["/water","Water planner","Reference ET and crop water scenarios"],["/markets","Market prices","Look up reported wholesale prices"],["/history","Field history","Keep dated observations and compare matching satellite readings"],["/workspace","My workspace","Saved fields, records and cloud backups"],["/research","Research","Data sources, methodology and limitations"]] as const;
+const navigation = [["/","Overview","The FarmMind homepage"],["/scan","Field scan","Select your field and collect real public data"],["/report","Field report","Weather, vegetation, soil and source evidence"],["/satellite","Satellite imagery","Browse dated Sentinel-2 and Landsat scenes"],["/crop-doctor","Crop doctor","Photo review and guided crop inspection"],["/crops","Crop library","Explore nine crop profiles"],["/crop-plan","Crop plan","Growth stages, tailored guidance and field journal"],["/water","Water planner","Reference ET and crop water scenarios"],["/markets","Market prices","Find official wholesale prices in Pakistan"],["/history","Field history","Keep dated observations and compare matching satellite readings"],["/workspace","My workspace","Saved fields, records and cloud backups"],["/research","Research","Data sources, methodology and limitations"]] as const;
 type View = typeof navigation[number][0];
 const ViewContext = createContext<Record<View, ReactNode> | null>(null);
 export function FarmMindView({view}:{view:View}) { const views=useContext(ViewContext); if(!views) throw Error("FarmMind workspace unavailable"); return <>{views[view]}</>; }
 
-function PageIntro({title,description,kicker="FARMMIND / WORKSPACE"}:{title:string;description:string;kicker?:string}){return <div className="platform-intro"><span className="eyebrow">{kicker}</span><h1>{title}</h1><p>{description}</p></div>}
-function EmptyReport(){return <div className="platform-empty"><Satellite size={28}/><h2>No current field report.</h2><p>Choose a field and run a scan. Reports expire after 24 hours; no example measurements are substituted.</p><Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16}/></Link></div>}
+const toolIcons={ "/":House, "/scan":ScanLine,"/report":ClipboardList,"/history":History,"/workspace":FolderOpen,"/satellite":Satellite,"/crop-doctor":Camera,"/crops":Sprout,"/crop-plan":NotebookPen,"/water":Droplets,"/markets":Store,"/research":BookOpen};
+const sections=[
+  {title:"My fields",urls:["/","/scan","/report","/history","/workspace"]},
+  {title:"Field tools",urls:["/satellite","/crop-doctor","/crop-plan","/water"]},
+  {title:"Learn & markets",urls:["/crops","/markets","/research"]}
+];
+function PageIntro({title,description}:{title:string;description:string}){
+ const path=usePathname() as View;
+ const Icon=toolIcons[path]??Sprout;
+ return <div className="platform-intro page-top"><span className="topic"><Icon size={17}/>{sections.find(g=>g.urls.includes(path))?.title}</span><h1>{title}</h1><p>{description}</p></div>
+}
+function EmptyReport(){
+ return <div className="platform-empty"><ScanLine size={32}/><h2>Start with your field.</h2><p>Confirm a location and choose your crop to see available weather, soil and satellite readings. Your report stays in this tab for up to 24 hours.</p><Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16}/></Link><Link className="inline-help" href="/workspace">Open a saved field</Link></div>
+}
+function SiteMenu({open,close}:{open:boolean;close:()=>void}){
+ const [query,setQuery]=useState("");
+ const path=usePathname();
+ const key=query.trim().toLowerCase();
+ useEffect(()=>{
+   if(!open){setQuery("");return;}
+   const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"){close();document.getElementById("tool-toggle")?.focus();}};
+   const outside=(e:Event)=>{if(e.target instanceof Element&&!e.target.closest("#primary-navigation, #tool-toggle"))close();};
+   document.addEventListener("keydown",escape);
+   document.addEventListener("pointerdown",outside);
+   document.addEventListener("focusin",outside);
+   return ()=>{document.removeEventListener("keydown",escape);document.removeEventListener("pointerdown",outside);document.removeEventListener("focusin",outside);};
+ },[open,close]);
+ const matches=navigation.filter(item=>item.join(" ").toLowerCase().includes(key));
+ const guide="farmer guide urdu help".includes(key);
+ return <nav id="primary-navigation" aria-label="Primary navigation" hidden={!open}>
+   <label className="tool-search"><Search size={18}/><input type="search" placeholder="Find a tool or page" aria-label="Find a tool or page" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+   <div className="menu-columns">{sections.map((group,i)=>{
+    const links=matches.filter(([href])=>group.urls.includes(href));
+    if(!links.length&&!(i===2&&guide))return null;
+    return <div key={group.title}><strong>{group.title}</strong>{links.map(([href,name])=>{
+     const Icon=toolIcons[href];
+     return <Link key={href} href={href} aria-current={path===href?"page":undefined} onClick={close}><Icon size={17}/>{name}</Link>
+    })}{i===2&&guide&&<Link href="/guide" onClick={close}><BookOpen size={17}/>Farmer guide</Link>}</div>
+   })}</div>
+   {!matches.length&&!guide&&<p role="status">No matching page. Try “crop” or “water”.</p>}
+ </nav>
+}
+function Landing({report}:{report:FarmScan|null}){
+ const [filter,setFilter]=useState("All tools");
+ const groups=["All tools","My fields","Field tools","Learn & markets"];
+ return <div className="landing">
+   <section className="valley">
+     <div className="valley-copy">
+       <div className="topic"><Sprout size={18}/>Field intelligence for farmers</div>
+       <h1>Know your field.<br/><em>Plan your day.</em></h1>
+       <p>Find your farm on the map. Check rain, soil moisture and crop growth, then see where to look closer on foot.</p>
+       <div className="valley-actions"><Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={18}/></Link><Link href="/guide"><BookOpen size={18}/> Farmer guide</Link></div>
+       <small><CheckCircle2 size={15}/> No account needed <span>·</span> GPS or map search</small>
+     </div>
+     <div className="valley-art"><img src="/valley.webp" width="1120" height="747" alt="Illustration of curved crop rows leading to a farmhouse in a mountain valley" fetchPriority="high"/></div>
+   </section>
+   {report&&<Link href="/report" className="resume"><ClipboardList size={22}/><div><strong>Continue your {report.input.crop} report</strong><small>{localTimestamp(report.generatedAt)} · {report.dataCoverage.availableSources} of 5 feeds usable</small></div><ArrowRight/></Link>}
+   <section className="day-plan">
+     <div className="section-line"><h2>What would you like to do?</h2><a href="#tools">All tools <ArrowDownRight size={17}/></a></div>
+     <div className="task-row">
+       {([
+         ["/scan",MapPin,"Find my field","اپنا کھیت تلاش کریں","Pin your crops and check nearby land cover."],
+         ["/crop-doctor",Camera,"Inspect a crop","فصل کا معائنہ کریں","Compare visible symptoms with a guided checklist."],
+         ["/water",Droplets,"Plan water use","آبپاشی کی منصوبہ بندی","Explore a seven-day water estimate with your field data."]
+       ] as const).map(([href,Icon,label,urdu,text])=><Link href={href} key={href}><span><Icon size={23}/></span><ArrowUpRight size={19}/><h3>{label}</h3><small lang="ur" dir="rtl">{urdu}</small><p>{text}</p></Link>)}
+     </div>
+   </section>
+   <section className="toolbox" id="tools"><h2>Farm tools</h2>
+     <div className="tool-tabs">{groups.map(name=><button type="button" key={name} aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>
+     <div className="tool-rows">{navigation.slice(1).filter(([href])=>filter===groups[0]||sections.find(s=>s.title===filter)?.urls.includes(href)).map(([href,name,description])=>{
+       const Icon=toolIcons[href];
+       return <Link href={href} key={href}><Icon size={21}/><div><strong>{name}</strong><p>{description}</p></div><ArrowRight size={16}/></Link>
+     })}</div>
+   </section>
+   <aside className="data-note"><Satellite size={32}/><div><h2>Where the readings come from</h2><p>FarmMind uses Copernicus Sentinel-2, NASA, Open-Meteo, SoilGrids and FAO WaPOR. Each report lists its sources and dates. Cloud cover and local coverage can leave gaps.</p></div><Link href="/research">Explore sources <ArrowRight size={17}/></Link></aside>
+ </div>
+}
 function MarketWorkspace({initialCrop}:{initialCrop:string}){const [commodity,setCommodity]=useState(initialCrop);const [market,setMarket]=useState("");const [request,setRequest]=useState<{crop:string;market:string}|null>(null);return <div className="platform-content"><form className="market-search-panel" onSubmit={e=>{e.preventDefault();const slug=market.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(commodity&&slug)setRequest({crop:commodity,market:slug});}}><label>Crop<select value={commodity} required onChange={e=>setCommodity(e.target.value)}><option value="">Select crop</option>{cropOptions.filter(c=>c!=="Other").map(c=><option key={c}>{c}</option>)}</select></label><label>Market or city<input value={market} onChange={e=>setMarket(e.target.value)} required maxLength={60} placeholder="e.g. Lahore"/></label><button className="primary-link" type="submit">Find reported prices <ArrowRight size={15}/></button></form>{request?<MandiPrices crop={request.crop} market={request.market}/>:<div className="platform-empty"><Database size={24}/><h2>Choose a commodity and market.</h2><p>Reported prices appear only when a connected source returns them.</p></div>}<FarmResources/></div>}
 
 export default function FarmMindApp({children}:{children:ReactNode}) {
@@ -452,39 +529,9 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               router.push("/scan");
             }}
           />);
-  const fieldContext = (<div className="field-context"><div><span className="eyebrow">SELECTED FIELD</span><strong>{coordinatesValid ? (selectedPlace || latitudeNumber?.toFixed(4)+", "+longitudeNumber?.toFixed(4)) : "No field selected"}</strong><small>{crop || "No crop selected"}{visibleScan ? " · scan available" : ""}</small></div><Link href="/scan" className="secondary-button">{coordinatesValid?"Change field":"Select a field"} <ArrowRight size={14}/></Link></div>);
+  const fieldContext = !coordinatesValid||!confirmed?null:(<div className="field-context"><div><span className="eyebrow">SELECTED FIELD</span><strong>{coordinatesValid ? (selectedPlace || latitudeNumber?.toFixed(4)+", "+longitudeNumber?.toFixed(4)) : "No field selected"}</strong><small>{crop || "No crop selected"}{visibleScan ? " · scan available" : ""}</small></div><Link href="/scan" className="secondary-button">{coordinatesValid?"Change field":"Select a field"} <ArrowRight size={14}/></Link></div>);
   const views:Record<View,ReactNode>={
-    "/": <>{/* Public landing page */}        <section className="hero-section">
-          <div className="hero-copy">
-            <div className="eyebrow hero-eyebrow"><span>01</span> FIELD NOTES · EARTH OBSERVATION</div>
-            <h1>Read the field.<br /><em>Know what changed.</em></h1>
-            <p className="hero-intro">Find your field by GPS or place name anywhere in the world. Compare satellite readings with photos from three stops on your farm. Coverage varies by location and cloud cover.</p>
-            <div className="hero-actions">
-              <Link href="/scan" className="primary-link">Start a field scan <ArrowRight size={16} /></Link>
-              <span className="hero-note"><ShieldCheck size={15} /> No synthetic readings</span>
-            </div>
-          </div>
-          <div className="hero-aside">
-            <div className="aside-label"><span className="aside-dot" /> THE SIGNAL STACK</div>
-            <div className="signal-list">
-              <div><span className="signal-number">01</span><Satellite size={18} /><span>Vegetation</span><small>Sentinel-2 + MODIS fallback</small></div>
-              <div><span className="signal-number">02</span><CloudSun size={18} /><span>Weather</span><small>Open-Meteo</small></div>
-              <div><span className="signal-number">03</span><Sprout size={18} /><span>Soil</span><small>ISRIC</small></div>
-              <div><span className="signal-number">04</span><Sun size={18} /><span>Radiation</span><small>NASA POWER</small></div>
-            </div>
-            <div className="aside-foot"><span>DATA FIRST</span><span>INTERPRETATION SECOND</span></div>
-          </div>
-          <div className="hero-index">FM / 001</div>
-        </section>
-
-        <section className="trust-strip" aria-label="Product principles">
-          <div><Database size={16} /><span>Public scientific datasets</span></div>
-          <div><Activity size={16} /><span>Source-linked field signals</span></div>
-          <div><ShieldCheck size={16} /><span>Unavailable values are never guessed</span></div>
-          <div><Globe2 size={16} /><span>Coordinate-based analysis</span></div>
-        </section>
-
-<section className="platform-home-tools"><div className="platform-intro"><span className="eyebrow">START HERE / آغاز کریں</span><h2>Three simple steps to understand your field.</h2><p>No account is needed to get started. Choose a field, read the report, then record what you find.</p></div><div className="farmer-steps"><Link href="/scan"><span>01</span><strong>Find your field</strong><small lang="ur">اپنا کھیت منتخب کریں</small><p>Use GPS or search for your village. Pick your crop.</p><ArrowRight size={20}/></Link><Link href="/report"><span>02</span><strong>Read your report</strong><small lang="ur">اپنی رپورٹ دیکھیں</small><p>Check the weather, satellite and soil information, then review the suggested field checks.</p><ArrowRight size={20}/></Link><Link href="/crop-plan"><span>03</span><strong>Inspect and keep notes</strong><small lang="ur">معائنہ کریں اور نوٹس لکھیں</small><p>Use the crop guide and journal to record your observations.</p><ArrowRight size={20}/></Link></div><div className="platform-intro secondary-tools-heading"><span className="eyebrow">MORE FARM TOOLS</span><h2>Choose what you need.</h2></div><div className="platform-tool-grid">{navigation.slice(1).map(([href,title,description],index)=><Link className="platform-tool-card" href={href} key={href}><span className="eyebrow">{String(index+1).padStart(2,"0")} / FARM TOOL</span><h3>{title}</h3><p>{description}</p><ArrowRight size={19}/></Link>)}</div></section></>,
+    "/": <Landing report={visibleScan}/>,
     "/scan": <><PageIntro title="Find your farm." description="Start with a village or GPS location. Move the pin onto your crops, confirm it and run a scan."/>
         <section className="workspace-section finder-page" id="scan">
           <form className="finder-layout" onSubmit={submitScan}>
@@ -620,7 +667,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
         ) : null}
 
 </>,
-    "/report": <><PageIntro title="Field intelligence report." description="Source-linked observations and forecast context for your latest scan."/>{fieldContext}{visibleScan?<div className="report-age" role="status"><span>{sessionNotice?sessionNotice+" · ":""}{restored?"Restored from this browser tab · ":""}Report generated {localTimestamp(visibleScan.generatedAt)}. {now-Date.parse(visibleScan.generatedAt)>6*3600000?"Conditions may have changed. Run a new scan before an important decision.":"Check each source date before acting."}</span><Link href="/scan">Refresh field data</Link></div>:null}{        visibleScan && scan ? (
+    "/report": <><PageIntro title="Your field report." description="Check the dates, review the forecast and decide where to inspect your crop."/>{fieldContext}{visibleScan?<div className="report-age" role="status"><span>{sessionNotice?sessionNotice+" · ":""}{restored?"Restored from this browser tab · ":""}Report generated {localTimestamp(visibleScan.generatedAt)}. {now-Date.parse(visibleScan.generatedAt)>6*3600000?"Conditions may have changed. Run a new scan before an important decision.":"Check each source date before acting."}</span><Link href="/scan">Refresh field data</Link></div>:null}{        visibleScan && scan ? (
           <section className="report-section" id="scan-report">
             <div className="report-topline">
               <div><div className="eyebrow"><span>04</span> FIELD BULLETIN</div><span className="report-location"><MapPin size={14} /> {scan.input.latitude.toFixed(4)}, {scan.input.longitude.toFixed(4)} · {scan.input.crop}</span></div>
@@ -645,11 +692,12 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               </div>
             </div>
 
-            <FieldWalk key={scan.generatedAt} scan={scan}/>
-            <div className="farmer-summary" aria-label="What to check first"><span className="eyebrow">YOUR NEXT STEPS / پہلے کیا دیکھیں</span><h3>What should I check today?</h3><p>These suggestions are for field inspection, not treatment instructions.</p><ol>{scan.bulletin.actionsToday.map((item,index)=><li key={index}><span>{index+1}</span><p>{item}</p></li>)}</ol><div className="farmer-summary-foot"><strong>{scan.dataCoverage.availableSources===0?"No usable data was returned.":scan.dataCoverage.availableSources<scan.dataCoverage.totalSources?"Some sources are missing.":"All five sources returned at least partial data."}</strong><p>Missing data does not mean the crop is healthy or unhealthy.</p><p lang="ur" dir="rtl">اہم فیصلہ کرنے سے پہلے خود کھیت کا معائنہ کریں۔</p></div></div>
+            <nav className="jump-links" aria-label="Report sections"><a href="#checks">Today’s checks</a><a href="#readings">Readings</a>{scan.weather.forecast.length>0&&<a href="#outlook">Forecast</a>}<a href="#photo-walk">Photo walk</a><a href="#sources">Sources</a></nav>
+            <div id="checks" className="farmer-summary" aria-label="What to check first"><span className="eyebrow">YOUR NEXT STEPS / پہلے کیا دیکھیں</span><h3>What should I check today?</h3><p>These suggestions are for field inspection, not treatment instructions.</p><ol>{scan.bulletin.actionsToday.map((item,index)=><li key={index}><span>{index+1}</span><p>{item}</p></li>)}</ol><div className="farmer-summary-foot"><strong>{scan.dataCoverage.availableSources===0?"No usable data was returned.":scan.dataCoverage.availableSources<scan.dataCoverage.totalSources?"Some sources are missing.":"All five sources returned at least partial data."}</strong><p>Missing data does not mean the crop is healthy or unhealthy.</p><p lang="ur" dir="rtl">اہم فیصلہ کرنے سے پہلے خود کھیت کا معائنہ کریں۔</p></div></div>
+            <ForecastStrip scan={scan}/>
             <SaveFieldHistory key={scan.generatedAt} scan={scan} place={selectedPlace}/><div className="report-crosslinks"><Link href="/crop-plan">Crop plan & journal <ArrowRight size={15}/></Link><Link href="/water">Water planner <ArrowRight size={15}/></Link><Link href="/satellite">Satellite archive <ArrowRight size={15}/></Link><Link href="/workspace">Save report to workspace <ArrowRight size={15}/></Link></div>
-            <div className="score-section">
-              <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Measurements, not invented scores.</h3></div><span className="method-note">Original units · source-linked</span></div>
+            <div className="score-section" id="readings">
+              <div className="subsection-heading"><div><span className="eyebrow">RAW FIELD SIGNALS</span><h3>Field readings</h3></div><span className="method-note">Units and sources</span></div>
               <div className="score-grid signal-summary-grid">
                 <Stat label="Latest NDVI" value={numberText(scan.vegetation.latest,3)} detail={scan.sources.find(source=>source.id==="ndvi")?.name.includes("Sentinel-2") ? (scan.input.boundary?.length?"Sentinel-2 · 10 m sampled boundary pixels · unitless":"Sentinel-2 · 10 m point sample · unitless") : scan.sources.find(source=>source.id==="ndvi")?.name.includes("MODIS") ? "NASA MODIS · 250 m · unitless" : "No valid satellite sample"} />
                 <Stat label="Root-zone moisture" value={numberText(scan.weather.soilRoot,3)} detail="Open-Meteo model · m³/m³" />
@@ -659,7 +707,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                 <Stat label="Solar radiation" value={numberText(scan.solar.averageKwhM2Day,2)} detail="NASA POWER · kWh/m²/day" />
                 <Stat label="WaPOR relative moisture" value={numberText(scan.wapor.relativeSoilMoisturePercent,1,"%")} detail={scan.wapor.date ? "FAO WaPOR · 300 m · normalized interval · " + dateText(scan.wapor.date) : "Unavailable"} />
               </div>
-              <p className="score-disclaimer">These are provider-reported observations or model estimates in their original units. FarmMind does not combine them into an unvalidated crop-health, nutrient, drought or yield score.</p>
+              <p className="score-disclaimer">These readings each come from a specific source. A dash means there was no usable reading.</p>
             </div>
 
             <div className="report-grid report-grid-main">
@@ -672,7 +720,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
                   <Stat label="Trend" value={scan.vegetation.trend === "unknown" ? "Unknown" : scan.vegetation.trend} />
                 </div>
               </div>
-              <div className="report-card weather-card">
+              <div className="report-card weather-card" id="weather">
                 <div className="card-heading"><div><span className="eyebrow">02 / SKY & ROOT ZONE</span><h3>Weather conditions</h3></div><CloudSun size={19} /></div>
                 <div className="weather-grid">
                   <Stat label="Temperature now" value={numberText(scan.weather.temperatureNowC, 1, "°")} icon={<ThermometerSun size={14} />} />
@@ -761,6 +809,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
               </div>
             </div>
 
+            <div id="photo-walk"><FieldWalk key={scan.generatedAt} scan={scan}/></div>
             <div className="sources-section" id="sources">
               <div className="subsection-heading"><div><span className="eyebrow">PROVENANCE / 07</span><h3>Where every signal came from.</h3></div><span className="method-note">Source status from this scan</span></div>
               <div className="sources-list">{scan.sources.map((source) => <SourceRow key={source.id} source={source} />)}</div>
@@ -778,7 +827,7 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
          ) : <EmptyReport />}</>,
     "/satellite": <><PageIntro title="See your field from space." description="Explore real regional scene previews and acquisition dates."/>{fieldContext}<div className="platform-content">{fieldTools("satellite")}</div></>,
     "/crop-doctor": <><PageIntro title="Inspect your crop." description="Use visual observations and guided field checks. Photo review is optional and not a confirmed diagnosis."/><div className="platform-content"><label className="tool-crop-select">Crop for inspection<select value={inspectionCrop ?? crop} onChange={e=>setInspectionCrop(e.target.value)}><option value="">Select crop</option>{cropOptions.map(c=><option key={c}>{c}</option>)}</select></label>{fieldTools("photo")}</div></>,
-    "/crops": <><PageIntro title="Crop knowledge library" description="Browse crop profiles, typical growth stages and seasonal context."/><CropLibrary onChooseCrop={nextCrop=>{if(nextCrop!==crop){setVariety("");setPlantingDate("");setScan(null);setRestored(false);}setCrop(nextCrop);router.push("/scan");}}/></>,
+    "/crops": <><PageIntro title="Crop library." description="Search nine crops by name or season. Open a profile to check growth stages and field inspection tips."/><CropLibrary onChooseCrop={nextCrop=>{if(nextCrop!==crop){setVariety("");setPlantingDate("");setScan(null);setRestored(false);}setCrop(nextCrop);router.push("/scan");}}/></>,
     "/crop-plan": <><PageIntro title="Your crop plan." description="Growth-stage information, personal field context and your inspection journal."/>{fieldContext}<div className="platform-content">{coordinatesValid&&crop ? <>{!visibleScan?<p className="scan-help">Crop reference and field journal are available without a scan. Weather and satellite context will appear after a scan.</p>:null}<CropIntelligence key={latitudeNumber?.toFixed(6)+","+longitudeNumber?.toFixed(6)+":"+crop}
               crop={crop}
               fieldKey={latitudeNumber!.toFixed(6) + "," + longitudeNumber!.toFixed(6)}
@@ -798,23 +847,24 @@ export default function FarmMindApp({children}:{children:ReactNode}) {
             />
 
 </> : <div className="platform-empty"><Sprout size={28}/><h2>Choose your field and crop first.</h2><p>You can use the crop journal without running a scan.</p><Link href="/scan" className="primary-link">Choose field and crop <ArrowRight size={15}/></Link></div>}</div></>,
-    "/water": <><PageIntro title="Plan crop water." description="Use reference evapotranspiration and your own crop coefficient to explore a water scenario, not a prescription."/>{fieldContext}<div className="platform-content">{visibleScan&&scan ? <>            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} waporFraction={scan.wapor.relativeSoilMoistureFraction} waporDate={scan.wapor.date} />
+    "/water": <><PageIntro title="Water planner." description="Use the seven-day forecast and a crop coefficient to estimate water demand. Check field conditions before irrigating."/>{fieldContext}<div className="platform-content">{visibleScan&&scan ? <>            <WaterPlanner key={scan.generatedAt} crop={scan.input.crop} et0={scan.weather.referenceEt0Next7dMm} rain={scan.weather.rainNext7dMm} areaAcres={scan.input.areaAcres} waporFraction={scan.wapor.relativeSoilMoistureFraction} waporDate={scan.wapor.date} />
 </> : <EmptyReport/>}</div></>,
-    "/markets": <><PageIntro title="Market intelligence." description="Explore reported wholesale rates and official Pakistani market information."/><MarketWorkspace initialCrop={crop}/></>,
-    "/history": <><PageIntro title="Your field over time." description="Keep a record of what was available on each visit. Compare dated readings without confusing old observations with new ones."/><div className="platform-content"><FieldHistory/></div></>,
+    "/markets": <><PageIntro title="Pakistan market prices." description="Search wholesale prices by crop and market, or consult the official market listings."/><MarketWorkspace initialCrop={crop}/></>,
+    "/history": <><PageIntro title="Field history." description="Save a scan after each visit to compare satellite readings from different dates."/><div className="platform-content"><FieldHistory/></div></>,
     "/workspace": <><PageIntro title="Your farm workspace." description="Manage saved fields and portable backups. Cloud archive is optional."/>{fieldContext}<div className="platform-content"><div className="workspace-session-controls"><div><strong>Active field and report</strong><p>Completed reports are retained in this browser tab for up to 24 hours. Clearing the active field does not delete saved farms or journals.</p>{sessionNotice?<p role="status">{sessionNotice}</p>:null}</div><button type="button" className="secondary-button" onClick={clearActiveField}>Clear active field</button></div><div className="workspace-history-link"><Link href="/history"><CalendarDays size={18}/> View saved field history <ArrowRight size={15}/></Link><p>Keep dated observations separate from the temporary report.</p></div>{fieldTools("fieldbook")}</div><CloudWorkspace scan={visibleScan}/></>,
-    "/research": <><PageIntro title="Research & methodology." description="Source register, spatial and temporal resolution, calculations, data definitions and limitations for reproducible field screening."/><ResearchMethodology/><FarmResources/><div className="platform-content"><div className="platform-empty"><h2>Read the farmer guide.</h2><p>Practical onboarding in English and Urdu.</p><Link href="/guide" className="primary-link">Open guide <ArrowRight size={16}/></Link></div></div></>
+    "/research": <><PageIntro title="Data and methods." description="Check where a reading came from, how much ground it covers and what it can tell you about your field."/><nav className="jump-links research-jump" aria-label="Research sections">{["sources","method","geometry","data","limitations","references"].map((id,i)=><a key={id} href={"#research-"+id}>{["Sources","Calculations","Sampling","Reading a report","Limits","References"][i]}</a>)}</nav><ResearchMethodology/><FarmResources/><div className="platform-content"><div className="platform-empty"><h2>Read the farmer guide.</h2><p>Practical onboarding in English and Urdu.</p><Link href="/guide" className="primary-link">Open guide <ArrowRight size={16}/></Link></div></div></>
   };
   return <ViewContext.Provider value={views}><div className="app-shell platform-shell">
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <header className="site-header platform-header">
       <Link href="/" className="brand" aria-label="FarmMind home"><span className="brand-mark"><Leaf size={19} strokeWidth={1.8}/></span><span className="brand-name">farm<span>mind</span></span><span className="brand-edition">FIELD INTELLIGENCE</span></Link>
-      <nav id="primary-navigation" aria-label="Primary navigation" className={"header-nav platform-nav"+(mobileNavOpen?" is-open":"")}>
-        {[{title:"Get started",urls:["/","/scan","/report","/history","/workspace"]},{title:"Field tools",urls:["/satellite","/crop-doctor","/crop-plan","/water"]},{title:"Learn & markets",urls:["/crops","/markets","/research"]}].map(group=><div className="nav-group" key={group.title}><span className="nav-group-label">{group.title}</span><div>{navigation.filter(([href])=>group.urls.includes(href)).map(([href,title])=><Link key={href} href={href} aria-current={pathname===href?"page":undefined} onClick={()=>setMobileNavOpen(false)}>{title}</Link>)}{group.title==="Learn & markets"?<Link href="/guide" onClick={()=>setMobileNavOpen(false)}>Farmer guide</Link>:null}</div></div>)}
-      </nav>
-      <button type="button" className="mobile-nav-toggle" aria-label={mobileNavOpen?"Close navigation":"Open navigation"} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={()=>setMobileNavOpen(open=>!open)}>{mobileNavOpen?<X size={19}/>:<Menu size={19}/>}</button>
+      <nav className="desktop-rail" aria-label="Main pages">{navigation.filter(([url])=>["/","/report","/crops","/workspace"].includes(url)).map(([href,title])=><Link key={href} href={href} aria-current={pathname===href?"page":undefined}>{title}</Link>)}</nav>
+      <button id="tool-toggle" type="button" aria-label={mobileNavOpen?"Close navigation":"Open navigation"} aria-expanded={mobileNavOpen} aria-controls="primary-navigation" onClick={()=>setMobileNavOpen(open=>!open)}>{mobileNavOpen?<X size={19}/>:<LayoutGrid size={17}/>}Tools</button>
+      <SiteMenu open={mobileNavOpen} close={()=>setMobileNavOpen(false)}/>
+      <Link href="/scan" className="header-scan"><ScanLine size={17}/>Field scan</Link>
     </header>
     <main id="main-content" className="platform-main">{children}</main>
+    <nav aria-label="Quick access" className="phone-rail">{([["/","Home"],["/scan","Scan"],["/report","Report"],["/workspace","Saved"]] as const).map(([href,title])=>{const Icon=toolIcons[href];return <Link key={href} href={href} aria-current={pathname===href?"page":undefined}><Icon size={20}/>{title}</Link>})}</nav>
     <footer className="site-footer"><div className="footer-brand"><span className="brand-mark"><Leaf size={18}/></span><span className="brand-name">farm<span>mind</span></span></div><p>Field intelligence, grounded in public data.</p><div className="footer-links"><Link href="/research">Methodology</Link><Link href="/guide">Farmer guide</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href="https://github.com/lockasumsahm/FarmMind/issues" target="_blank" rel="noreferrer">Feedback <ExternalLink size={12}/></a><a href="https://github.com/lockasumsahm/FarmMind" target="_blank" rel="noreferrer">GitHub <ExternalLink size={12}/></a></div><div className="footer-bottom"><span>© {new Date().getFullYear()} FarmMind</span><span>Built for transparent agricultural decision support</span></div></footer>
   </div></ViewContext.Provider>;
 }

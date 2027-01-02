@@ -422,15 +422,6 @@ export function CropLibrary({ onChooseCrop }: CropLibraryProps) {
 
   return (
     <section className="crop-library-section" id="crop-library">
-      <div className="crop-library-heading">
-        <div>
-          <div className="eyebrow"><span>06</span> THE CROP KNOWLEDGE LIBRARY</div>
-          <h2>Know the crop.<br /><em>Understand the season.</em></h2>
-          <p>A practical reference for the crops currently supported by FarmMind. Search a crop, explore its growing stages and open its profile in the field scanner.</p>
-        </div>
-        <div className="crop-library-count"><strong>{cropProfiles.length.toString().padStart(2, "0")}</strong><span>REVIEWABLE<br />CROP PROFILES</span></div>
-      </div>
-
       <div className="crop-library-controls">
         <label className="crop-library-search">
           <Search size={17} />
@@ -441,10 +432,14 @@ export function CropLibrary({ onChooseCrop }: CropLibraryProps) {
         </div>
       </div>
 
+      <div className="profile-count" role="status">{visibleProfiles.length} of {cropProfiles.length} crops</div>
       <div className="crop-library-layout">
         <div className="crop-library-list">
           {visibleProfiles.map((profile) => (
-            <button type="button" className={"crop-library-item" + (selectedProfile?.id === profile.id ? " active" : "")} onClick={() => setSelectedId(profile.id)} key={profile.id}>
+            <button type="button" className={"crop-library-item" + (selectedProfile?.id === profile.id ? " active" : "")} aria-pressed={selectedProfile?.id===profile.id} onClick={() => {
+              setSelectedId(profile.id);
+              if(window.matchMedia("(max-width: 740px)").matches)requestAnimationFrame(()=>document.getElementById("crop-profile")?.scrollIntoView({block:"start"}));
+            }} key={profile.id}>
               <span className="crop-library-item-icon"><Sprout size={17} /></span>
               <span><strong>{profile.name}</strong><small>{profile.category} · {profile.scientificName}</small></span>
               <ArrowRight size={15} />
@@ -454,7 +449,7 @@ export function CropLibrary({ onChooseCrop }: CropLibraryProps) {
         </div>
 
         {selectedProfile ? (
-          <article className="crop-library-detail">
+          <article className="crop-library-detail" id="crop-profile">
             <div className="crop-library-detail-top">
               <div><span className="crop-library-category">{selectedProfile.category}</span><h3>{selectedProfile.name}</h3><em>{selectedProfile.scientificName}</em></div>
               <div className="crop-library-season">{selectedProfile.pakistanSeason}</div>
